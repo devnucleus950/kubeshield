@@ -75,7 +75,7 @@ beforeAll(() => {
   pool = new pg.Pool({ connectionString: baseEnv.DATABASE_URL, max: 4 });
 });
 beforeEach(async () => {
-  await pool.query('TRUNCATE events');
+  await pool.query('TRUNCATE events CASCADE'); // CASCADE: detections references events
   await redis.del(names.raw, names.dead);
 });
 afterEach(async () => {
@@ -84,7 +84,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await redis.del(names.raw, names.dead);
-  await pool.query('TRUNCATE events');
+  await pool.query('TRUNCATE events CASCADE'); // CASCADE: detections references events
   await redis.quit();
   await pool.end();
 });

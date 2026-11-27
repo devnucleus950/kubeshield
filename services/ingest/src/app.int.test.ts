@@ -18,11 +18,13 @@ import {
 import { createApp } from './app.js';
 
 const KEY = 'test-key-0123456789abcdef0123456789abcdef';
+const WATCHER_KEY = 'test-watcher-key-0123456789abcdef01234567';
 const prefix = `test:ingest:${randomUUID()}:`;
 const stream = streamNames(prefix).raw;
 
 const config: IngestConfig = parseConfig(ingestConfigSchema, {
   INGEST_API_KEY: KEY,
+  INGEST_WATCHER_KEY: WATCHER_KEY,
   REDIS_URL: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
   DATABASE_URL: withDatabase(process.env.DATABASE_URL ?? '', 'kubeshield_test'),
   STREAM_PREFIX: prefix,

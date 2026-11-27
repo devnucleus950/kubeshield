@@ -12,16 +12,44 @@ const common = {
 
 const port = z.coerce.number().int().min(1).max(65_535);
 const positiveInt = z.coerce.number().int().positive();
+const apiKey = z.string().min(16, 'must be at least 16 characters (use: openssl rand -hex 32)');
 
-export const ingestConfigSchema = z.object({
-  ...common,
-  INGEST_HOST: z.string().default('127.0.0.1'), // bound to loopback so only this machine can reach it
-  INGEST_PORT: port.default(4000),
-  INGEST_API_KEY: z.string().min(16, 'must be at least 16 characters (use: openssl rand -hex 32)'),
-  REDIS_URL: z.string().min(1),
-  DATABASE_URL: z.string().min(1),
-  STREAM_MAXLEN: positiveInt.default(100_000),
-});
+// A comma-separated list such as "payments,platform" becomes ['payments', 'platform'].
+// Spaces around items are ignored; an empty string gives an empty list.
+const csvList = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((s) =>
+      s
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    );
+
+// The two rule files the worker reads. Relative paths are resolved from the
+// repository root (where npm run dev and the scripts start).
+const ruleFiles = {
+  RULES_FILE: z.string().min(1).default('rules/detections.yaml'),
+  SUPPRESSIONS_FILE: z.string().min(1).default('rules/suppressions.yaml'),
+};
+
+export const ingestConfigSchema = z
+  .object({
+    ...common,
+    INGEST_HOST: z.string().default('127.0.0.1'), // bound to loopback so only this machine can reach it
+    INGEST_PORT: port.default(4000),
+    INGEST_API_KEY: apiKey, // runtime senders: Falco and the simulator
+    INGEST_WATCHER_KEY: apiKey, // the k8s watcher only; may send nothing but `K8S Config:` events
+    REDIS_URL: z.string().min(1),
+    DATABASE_URL: z.string().min(1),
+    STREAM_MAXLEN: positiveInt.default(100_000),
+  })
+  // The key used decides an event's origin, so the two keys must never be the same.
+  .refine((c) => c.INGEST_API_KEY !== c.INGEST_WATCHER_KEY, {
+    path: ['INGEST_WATCHER_KEY'],
+    message: 'must differ from INGEST_API_KEY',
+  });
 
 export const workerConfigSchema = z.object({
   ...common,
@@ -33,6 +61,22 @@ export const workerConfigSchema = z.object({
   WORKER_BLOCK_MS: positiveInt.default(5000), // how long a read waits when the stream is empty
   WORKER_RECLAIM_IDLE_MS: z.coerce.number().int().min(0).default(60_000), // a message idle this long is taken over
   WORKER_RECLAIM_INTERVAL_MS: positiveInt.default(30_000), // how often the reclaim job runs
+  ...ruleFiles,
+  // Detections in these namespaces get the "protected namespace" score modifier.
+  PROTECTED_NAMESPACES: csvList('payments,platform'),
+});
+
+export const watcherConfigSchema = z.object({
+  ...common,
+  // The restricted, read-only kubeconfig from `npm run k8s:watcher-kubeconfig`.
+  // Never your admin kubeconfig.
+  WATCHER_KUBECONFIG: z.string().min(1).default('.kube/watcher.kubeconfig'),
+  INGEST_URL: z.url().default('http://127.0.0.1:4000'),
+  INGEST_WATCHER_KEY: apiKey,
+  DATABASE_URL: z.string().min(1),
+  // Configuration checks are skipped here because kind's own components run
+  // privileged on purpose. Pods in these namespaces are still stored.
+  CONFIG_CHECK_SKIP_NAMESPACES: csvList('kube-system,kube-public,kube-node-lease,local-path-storage'),
 });
 
 export const simulatorConfigSchema = z.object({
@@ -44,6 +88,7 @@ export const simulatorConfigSchema = z.object({
 export type IngestConfig = z.infer<typeof ingestConfigSchema>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
 export type SimulatorConfig = z.infer<typeof simulatorConfigSchema>;
+export type WatcherConfig = z.infer<typeof watcherConfigSchema>;
 
 export class ConfigError extends Error {
   constructor(message: string) {
