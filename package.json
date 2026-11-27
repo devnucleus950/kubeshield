@@ -21,7 +21,10 @@
     "db:count": "npm run count -w @kubeshield/migrate",
     "test:unit": "KS_UNIT_ONLY=1 vitest run --exclude \"**/*.int.test.ts\" --exclude \"**/node_modules/**\"",
     "env:init": "bash scripts/init-env.sh",
-    "e2e": "bash scripts/e2e.sh"
+    "e2e": "bash scripts/e2e.sh",
+    "k8s:up": "bash scripts/k8s-up.sh",
+    "k8s:down": "bash scripts/k8s-down.sh",
+    "k8s:watcher-kubeconfig": "bash scripts/watcher-kubeconfig.sh"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

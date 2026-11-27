@@ -1,0 +1,35 @@
+# The watcher's identity. Read-only: get, list and watch on pods and ReplicaSets,
+# nothing else (no secrets, no configmaps, no exec, no write verbs).
+# Check with:
+#   kubectl --context kind-kubeshield auth can-i delete pods \
+#     --as=system:serviceaccount:kubeshield-system:ks-watcher     -> no
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ks-watcher
+  namespace: kubeshield-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ks-watcher-readonly
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ks-watcher-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ks-watcher-readonly
+subjects:
+  - kind: ServiceAccount
+    name: ks-watcher
+    namespace: kubeshield-system

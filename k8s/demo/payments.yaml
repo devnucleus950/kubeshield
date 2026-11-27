@@ -1,0 +1,51 @@
+# payments: the GOOD example. Expected configuration checks: none.
+# Non-root, no privilege escalation, all capabilities dropped, read-only root
+# filesystem (an emptyDir for temp files), CPU and memory limits, RuntimeDefault
+# seccomp, its own ServiceAccount with the API token not mounted, pinned image.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: payments
+  namespace: payments
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: payments
+  labels: { app: payments }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: payments }
+  template:
+    metadata:
+      labels: { app: payments }
+    spec:
+      serviceAccountName: payments
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: busybox:1.38.0
+          # A tiny web server serving the (empty) temp folder on port 8080.
+          command: ["httpd", "-f", "-p", "8080", "-h", "/tmp"]
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

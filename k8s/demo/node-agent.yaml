@@ -1,0 +1,55 @@
+# node-agent: RISKY. Mounts the node's Docker socket and shares the node's network.
+# Expected configuration checks:
+#   sensitive_host_path  (KS-CFG-002)  hostPath /var/run/docker.sock (under /var/run)
+#   host_namespaces      (KS-CFG-003)  hostNetwork: true
+# Everything else is hardened, so nothing else should fire.
+#
+# A DaemonSet runs one pod per node. kind's control-plane node is tainted, so this
+# runs on the worker node only: expect ONE node-agent pod.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: node-agent
+  namespace: platform
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+  namespace: platform
+  labels: { app: node-agent }
+spec:
+  selector:
+    matchLabels: { app: node-agent }
+  template:
+    metadata:
+      labels: { app: node-agent }
+    spec:
+      serviceAccountName: node-agent
+      automountServiceAccountToken: false
+      hostNetwork: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: agent
+          image: busybox:1.38.0
+          command: ["sleep", "infinity"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { cpu: 50m, memory: 32Mi }
+          volumeMounts:
+            - { name: docker-sock, mountPath: /var/run/docker.sock }
+      volumes:
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+            # `type` is left unset on purpose. kind nodes run containerd, so this socket
+            # does not exist there, and `type: Socket` would stop the pod from starting.
+            # The risk is in the spec, which is what the configuration check reads.

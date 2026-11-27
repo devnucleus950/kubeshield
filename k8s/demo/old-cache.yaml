@@ -1,0 +1,24 @@
+# old-cache: RISKY (hygiene). The only workload allowed to use :latest.
+# Expected configuration checks:
+#   root_or_privesc   (KS-CFG-005)  runs as root, privilege escalation not disabled
+#   unpinned_image    (KS-CFG-006)  busybox:latest
+#   no_limits         (KS-CFG-007)  no CPU or memory limit
+#   default_sa_token  (KS-CFG-008)  default ServiceAccount, token mounted
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: old-cache
+  namespace: legacy
+  labels: { app: old-cache }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: old-cache }
+  template:
+    metadata:
+      labels: { app: old-cache }
+    spec:
+      containers:
+        - name: cache
+          image: busybox:latest
+          command: ["sleep", "infinity"]

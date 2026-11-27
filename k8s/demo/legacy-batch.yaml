@@ -1,0 +1,33 @@
+# legacy-batch: RISKY. A privileged container: it can do almost anything the node can.
+# Expected configuration checks:
+#   privileged       (KS-CFG-001)  privileged: true
+#   root_or_privesc  (KS-CFG-005)  no runAsNonRoot / runAsUser, privilege escalation not disabled
+#   no_limits        (KS-CFG-007)  no CPU or memory limit
+# Not expected: it has its own ServiceAccount (so no default_sa_token) and a pinned image.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: legacy-batch
+  namespace: batch
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-batch
+  namespace: batch
+  labels: { app: legacy-batch }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: legacy-batch }
+  template:
+    metadata:
+      labels: { app: legacy-batch }
+    spec:
+      serviceAccountName: legacy-batch
+      containers:
+        - name: batch
+          image: busybox:1.38.0
+          command: ["sleep", "infinity"]
+          securityContext:
+            privileged: true

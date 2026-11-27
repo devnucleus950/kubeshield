@@ -1,0 +1,27 @@
+# payments and platform are "protected": listed in the PROTECTED_NAMESPACES setting
+# (added in step 2), so detections there score higher.
+# kubeshield-system holds only the watcher's identity.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: batch
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: legacy
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubeshield-system
