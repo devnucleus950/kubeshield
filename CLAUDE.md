@@ -53,4 +53,4 @@ unchanged, except the decisions recorded below.
   KS-CFG-002 row in section 9.3 is a summary of it.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Progress: Phase 2 steps 1 to 2 done. Next: Phase 2 step 3.
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Progress: Phase 2 steps 1 to 3 done. Next: Phase 2 step 4.

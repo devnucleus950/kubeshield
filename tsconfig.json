@@ -1,10 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/shared" },
-    { "path": "services/ingest" },
-    { "path": "services/worker" },
-    { "path": "tools/simulator" },
-    { "path": "tools/migrate" }
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/detection"
+    },
+    {
+      "path": "services/ingest"
+    },
+    {
+      "path": "services/worker"
+    },
+    {
+      "path": "tools/simulator"
+    },
+    {
+      "path": "tools/migrate"
+    }
   ]
 }

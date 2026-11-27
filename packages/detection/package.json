@@ -1,0 +1,24 @@
+{
+  "name": "@kubeshield/detection",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The rule engine: plain objects in, detections out. No Redis, Postgres or Kubernetes.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kubeshield/shared": "*",
+    "picomatch": "^4.0.7",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "test": "cd ../.. && KS_UNIT_ONLY=1 vitest run packages/detection/"
+  },
+  "devDependencies": {
+    "@types/picomatch": "^4.0.3"
+  }
+}
