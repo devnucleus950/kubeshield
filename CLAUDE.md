@@ -19,6 +19,8 @@ unchanged, except the decisions recorded below.
 - Before each step, explain the new concept in 3 to 5 plain sentences.
 - Write only that step's files. Run its checkpoint and show real output.
 - One git commit per step, then STOP and wait for me to say continue.
+- At each stop, list every file created or changed in that step, each with
+  a one-line plain explanation of what it is for.
 - Ask before adding any dependency not listed in section 4 of the spec,
   and before installing anything on this machine. Say so before any sudo.
 - Follow the security rules in section 14 of docs/phase2.md exactly. Never
