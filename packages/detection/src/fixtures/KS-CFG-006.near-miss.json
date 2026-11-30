@@ -1,0 +1,16 @@
+{
+  "rule": "KS-CFG-006",
+  "case": "near-miss",
+  "description": "a different check on the same pod (no limits) must not count as unpinned",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: No resource limits",
+    "namespace": "legacy",
+    "pod": "old-cache-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "old-cache",
+    "container_name": "app",
+    "image": "busybox:latest",
+    "enrichment_status": "enriched"
+  }
+}

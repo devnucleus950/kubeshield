@@ -1,0 +1,23 @@
+{
+  "rule": "KS-RT-004",
+  "case": "fires",
+  "description": "cat reads /etc/shadow in a protected, privileged workload: both modifiers apply",
+  "event": {
+    "origin": "runtime",
+    "namespace": "payments",
+    "pod": "payments-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "payments",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": true,
+    "rule": "Read sensitive file untrusted",
+    "proc_name": "cat",
+    "proc_cmdline": "cat /etc/shadow",
+    "file_path": "/etc/shadow"
+  },
+  "score": 90,
+  "reason": "cat read /etc/shadow in payments (payments)."
+}

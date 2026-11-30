@@ -1,0 +1,21 @@
+{
+  "rule": "KS-RT-012",
+  "case": "near-miss",
+  "description": "an ordinary outbound connection to a private service",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "rule": "Unexpected outbound connection destination",
+    "proc_name": "node",
+    "remote_ip": "10.96.12.4",
+    "remote_port": 8080
+  }
+}

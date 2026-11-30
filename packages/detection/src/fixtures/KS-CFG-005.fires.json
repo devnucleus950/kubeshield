@@ -1,0 +1,17 @@
+{
+  "rule": "KS-CFG-005",
+  "case": "fires",
+  "description": "old-cache runs as root",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: Runs as root or allows privilege escalation",
+    "namespace": "legacy",
+    "pod": "old-cache-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "old-cache",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  },
+  "score": 35
+}

@@ -1,0 +1,19 @@
+{
+  "rule": "KS-RT-003",
+  "case": "near-miss",
+  "description": "/tmpfiles is not /tmp/: the prefix must include the slash",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "proc_name": "cleanup",
+    "proc_cmdline": "/tmpfiles/cleanup --daily"
+  }
+}

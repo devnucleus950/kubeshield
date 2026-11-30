@@ -1,0 +1,16 @@
+{
+  "rule": "KS-CFG-003",
+  "case": "near-miss",
+  "description": "a runtime sender using the same rule name",
+  "event": {
+    "origin": "runtime",
+    "rule": "K8S Config: Host namespace sharing",
+    "namespace": "platform",
+    "pod": "node-agent-55d4-2fcv8",
+    "workload_kind": "DaemonSet",
+    "workload_name": "node-agent",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  }
+}

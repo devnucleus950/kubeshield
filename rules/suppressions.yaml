@@ -1,0 +1,23 @@
+# Suppressions: scoped, expiring exceptions to detection rules (docs/phase2.md section 9.5).
+#
+# A suppressed detection is still stored, marked suppressed, and shown by
+# `inspect` (step 8). Nothing is silently dropped.
+#
+# Rules for every entry (the loader rejects the file otherwise):
+#   - rule_ids, scope, reason, created_by, created_at and expires_at are all required
+#   - scope names at least one of namespace, workload_name, image (no global suppressions)
+#   - expires_at is at most 90 days after created_at
+#   - every rule id must exist in detections.yaml
+# Expired entries are ignored, with a warning that names them.
+#
+# Example (remove the leading "#" on each line to use it; check the dates first):
+#
+#  - id: SUP-001
+#    rule_ids: [KS-CFG-006]
+#    scope: { namespace: legacy, workload_name: old-cache }
+#    reason: "Pinned to latest until the Q1 migration"
+#    created_by: platform-team
+#    created_at: 2026-11-30
+#    expires_at: 2027-01-31
+
+suppressions: []

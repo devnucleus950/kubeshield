@@ -1,0 +1,319 @@
+# KubeShield detection rules (docs/phase2.md section 9.3).
+#
+# Rules are DATA: a fixed set of operators, no code, no regular expressions.
+# The worker re-reads this file within about 10 seconds of a change; a broken
+# edit is rejected and the previous rules keep running.
+#
+# Every rule has a test case that must fire and a near-miss that must not, in
+# packages/detection/src/fixtures/. Add both when you add or change a rule.
+#
+# MITRE technique IDs were checked on attack.mitre.org (ATT&CK v20.1) on
+# 2026-11-30. Rules with no confirmed technique leave `technique` out.
+
+version: 1
+
+# Falco rule names, kept in ONE place. In Phase 6, compare these lists with the
+# real Falco rule files and edit them here, not in the rules below.
+rule_aliases:
+  terminal_shell:
+    - Terminal shell in container
+    - Run shell untrusted
+  privileged_launch:
+    - Launch Privileged Container
+    - Launch Sensitive Mount Container
+  write_below_binary_dir:
+    - Write below binary dir
+    - Modify binary dirs
+  write_below_etc:
+    - Write below etc
+  k8s_api_contact:
+    - Contact K8S API Server From Container
+
+rules:
+  # ---------------------------------------------------------------- runtime --
+
+  - id: KS-RT-001
+    version: 1
+    name: Shell started in a container
+    category: shell_execution
+    stage: execution
+    technique: T1059.004 # Command and Scripting Interpreter: Unix Shell
+    base_score: 40
+    applies_to: runtime
+    when:
+      any:
+        - { rule_alias: terminal_shell }
+        - { field: proc_name, op: in, value: [sh, bash, dash, zsh, ash, ksh] }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "Shell {proc_name} started in {workload_name} ({namespace}, pod {pod}). Production containers rarely need one."
+
+  - id: KS-RT-002
+    version: 1
+    name: Download or network tool run in a container
+    category: suspicious_process
+    stage: command_and_control
+    technique: T1105 # Ingress Tool Transfer
+    base_score: 45
+    applies_to: runtime
+    when: { field: proc_name, op: in, value: [curl, wget, nc, ncat, netcat, nmap, socat, telnet] }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} ran in {workload_name} ({namespace}): {proc_cmdline}"
+
+  - id: KS-RT-003
+    version: 1
+    name: Program run from a writable temp folder
+    category: suspicious_process
+    stage: execution
+    base_score: 55
+    applies_to: runtime
+    when: { field: proc_cmdline, op: prefix, value: [/tmp/, /dev/shm/, /var/tmp/] }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "A program ran from a temp folder in {workload_name} ({namespace}): {proc_cmdline}. Dropped payloads are often started this way."
+
+  - id: KS-RT-004
+    version: 1
+    name: Sensitive credential file read
+    category: sensitive_file_access
+    stage: credential_access
+    technique: T1003.008 # OS Credential Dumping: /etc/passwd and /etc/shadow
+    base_score: 70
+    applies_to: runtime
+    when:
+      all:
+        - { field: file_path, op: in_glob, value: [/etc/shadow, /etc/gshadow, /etc/sudoers, /root/.ssh/**, /home/*/.ssh/**] }
+        - { not: { field: proc_name, op: in, value: [sshd] } }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} read {file_path} in {workload_name} ({namespace})."
+
+  - id: KS-RT-005
+    version: 1
+    name: Service account token read by a shell or tool
+    category: sensitive_file_access
+    stage: credential_access
+    technique: T1528 # Steal Application Access Token
+    base_score: 55
+    applies_to: runtime
+    when:
+      all:
+        # /var/run is a link to /run on most images, so both spellings are checked.
+        - field: file_path
+          op: prefix
+          value: [/var/run/secrets/kubernetes.io/serviceaccount/, /run/secrets/kubernetes.io/serviceaccount/]
+        - field: proc_name
+          op: in
+          value: [sh, bash, dash, zsh, ash, ksh, curl, wget, nc, ncat, netcat, socat, cat, head, tail, less, more, base64, xxd]
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} read the Kubernetes API token {file_path} in {workload_name} ({namespace}). Apps read it themselves; a shell or tool reading it suggests theft."
+
+  - id: KS-RT-006
+    version: 1
+    name: Connection to a public address
+    category: suspicious_network
+    stage: command_and_control
+    base_score: 20
+    applies_to: runtime
+    when: { field: remote_ip, op: is_public_ip }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{workload_name} ({namespace}) connected to public address {remote_ip} port {remote_port}. A weak signal on its own."
+
+  - id: KS-RT-007
+    version: 1
+    name: Connection on a reverse-shell or backdoor port
+    category: suspicious_network
+    stage: command_and_control
+    technique: T1571 # Non-Standard Port
+    base_score: 60
+    applies_to: runtime
+    when: { field: remote_port, op: in, value: [4444, 1337, 31337, 6667] }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} in {workload_name} ({namespace}) connected to {remote_ip} on port {remote_port}, a port common for reverse shells and backdoors."
+
+  - id: KS-RT-008
+    version: 1
+    name: Privileged or sensitive-mount container started
+    category: privileged_execution
+    stage: privilege_escalation
+    technique: T1610 # Deploy Container
+    base_score: 65
+    applies_to: runtime
+    when: { rule_alias: privileged_launch }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "A privileged or sensitive-mount container started: {container_name} ({image}) in {namespace}."
+
+  - id: KS-RT-009
+    version: 1
+    name: Cron schedule changed
+    category: file_modification
+    stage: persistence
+    technique: T1053.003 # Scheduled Task/Job: Cron
+    base_score: 60
+    applies_to: runtime
+    when: { field: file_path, op: in_glob, value: [/etc/cron*/**, /var/spool/cron/**, /etc/crontab] }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} changed the cron file {file_path} in {workload_name} ({namespace}). Scheduled jobs let an attacker come back."
+
+  - id: KS-RT-010
+    version: 1
+    name: System binary modified
+    category: file_modification
+    stage: defense_evasion
+    technique: T1554 # Compromise Host Software Binary
+    base_score: 60
+    applies_to: runtime
+    when:
+      all:
+        - { rule_alias: write_below_binary_dir }
+        - { field: file_path, op: in_glob, value: [/bin/**, /sbin/**, /usr/bin/**, /usr/sbin/**, /usr/local/bin/**] }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} wrote to the system binary {file_path} in {workload_name} ({namespace}). Replaced binaries can hide an attacker."
+
+  - id: KS-RT-011
+    version: 1
+    name: System configuration under /etc changed
+    category: file_modification
+    stage: persistence
+    base_score: 50
+    applies_to: runtime
+    when:
+      all:
+        - { rule_alias: write_below_etc }
+        - { field: file_path, op: glob, value: /etc/** }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} wrote {file_path} in {workload_name} ({namespace})."
+
+  - id: KS-RT-012
+    version: 1
+    name: Container contacted the Kubernetes API
+    category: suspicious_network
+    stage: discovery
+    technique: T1613 # Container and Resource Discovery
+    base_score: 40
+    applies_to: runtime
+    when: { rule_alias: k8s_api_contact }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+      - { when: { field: workload_privileged, op: eq, value: true }, add: 10, label: privileged workload }
+    reason: "{proc_name} in {workload_name} ({namespace}) contacted the Kubernetes API, asking the cluster about itself or its neighbours."
+
+  # ------------------------------------------------------- configuration --
+  # These match events from the k8s watcher (step 7). The rule names below are
+  # the contract with its checks: change them in both places together.
+
+  - id: KS-CFG-001
+    version: 1
+    name: Privileged container
+    category: config_violation
+    stage: privilege_escalation
+    technique: T1611 # Escape to Host
+    base_score: 80
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Privileged container" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "Container {container_name} in {workload_name} ({namespace}) is privileged: it has nearly the power of the node itself."
+
+  - id: KS-CFG-002
+    version: 1
+    name: Sensitive host path mounted
+    category: config_violation
+    stage: privilege_escalation
+    technique: T1611 # Escape to Host
+    base_score: 85
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Sensitive host path" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "{workload_name} ({namespace}) mounts a sensitive folder from the node. A pod with that access can take over the node."
+
+  - id: KS-CFG-003
+    version: 1
+    name: Host namespace sharing
+    category: config_violation
+    stage: privilege_escalation
+    base_score: 65
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Host namespace sharing" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "{workload_name} ({namespace}) shares the node's network, process or IPC namespace, which breaks its isolation from the node."
+
+  - id: KS-CFG-004
+    version: 1
+    name: Dangerous Linux capability added
+    category: config_violation
+    stage: privilege_escalation
+    base_score: 70
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Dangerous capability" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "Container {container_name} in {workload_name} ({namespace}) adds a dangerous capability, close to privileged without the flag."
+
+  - id: KS-CFG-005
+    version: 1
+    name: Runs as root or allows privilege escalation
+    category: config_violation
+    stage: posture
+    base_score: 35
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Runs as root or allows privilege escalation" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "Container {container_name} in {workload_name} ({namespace}) may run as root or gain privileges, raising the damage of any compromise."
+
+  - id: KS-CFG-006
+    version: 1
+    name: Unpinned image
+    category: config_violation
+    stage: posture
+    base_score: 15
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Unpinned image" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "Container {container_name} in {workload_name} ({namespace}) uses image {image} with no fixed version, so you cannot tell what is running."
+
+  - id: KS-CFG-007
+    version: 1
+    name: No resource limits
+    category: config_violation
+    stage: posture
+    base_score: 10
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: No resource limits" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "Container {container_name} in {workload_name} ({namespace}) has no CPU or memory limit; one compromised pod could starve the node."
+
+  - id: KS-CFG-008
+    version: 1
+    name: Default service account with token mounted
+    category: config_violation
+    stage: posture
+    base_score: 20
+    applies_to: k8s-watch
+    when: { field: rule, op: eq, value: "K8S Config: Default service account with token mounted" }
+    modifiers:
+      - { when: { field: namespace_protected, op: eq, value: true }, add: 10, label: protected namespace }
+    reason: "{workload_name} ({namespace}) uses the default service account with its API token mounted: credentials it does not need."

@@ -1,0 +1,20 @@
+{
+  "rule": "KS-RT-001",
+  "case": "near-miss",
+  "description": "node started by a shell: the parent is a shell, the process is not",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "rule": "Launch Package Management Process in Container",
+    "proc_name": "node",
+    "proc_cmdline": "node server.js"
+  }
+}

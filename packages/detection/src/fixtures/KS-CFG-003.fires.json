@@ -1,0 +1,17 @@
+{
+  "rule": "KS-CFG-003",
+  "case": "fires",
+  "description": "node-agent uses hostNetwork in the protected platform namespace",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: Host namespace sharing",
+    "namespace": "platform",
+    "pod": "node-agent-55d4-2fcv8",
+    "workload_kind": "DaemonSet",
+    "workload_name": "node-agent",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  },
+  "score": 75
+}

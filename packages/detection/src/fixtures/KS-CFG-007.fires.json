@@ -1,0 +1,17 @@
+{
+  "rule": "KS-CFG-007",
+  "case": "fires",
+  "description": "old-cache has no CPU or memory limit",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: No resource limits",
+    "namespace": "legacy",
+    "pod": "old-cache-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "old-cache",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  },
+  "score": 10
+}

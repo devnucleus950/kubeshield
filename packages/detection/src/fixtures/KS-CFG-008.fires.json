@@ -1,0 +1,16 @@
+{
+  "rule": "KS-CFG-008",
+  "case": "fires",
+  "description": "old-cache uses the default service account with its token mounted",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: Default service account with token mounted",
+    "namespace": "legacy",
+    "pod": "old-cache-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "old-cache",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  },
+  "score": 20
+}

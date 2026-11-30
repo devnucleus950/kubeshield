@@ -1,0 +1,19 @@
+{
+  "rule": "KS-RT-002",
+  "case": "near-miss",
+  "description": "curl-config only prints build settings; the name starts like curl but is not a tool from the list",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "proc_name": "curl-config",
+    "proc_cmdline": "curl-config --version"
+  }
+}

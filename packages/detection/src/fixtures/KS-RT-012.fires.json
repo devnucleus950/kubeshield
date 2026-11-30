@@ -1,0 +1,22 @@
+{
+  "rule": "KS-RT-012",
+  "case": "fires",
+  "description": "Falco reports a container contacting the Kubernetes API",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "rule": "Contact K8S API Server From Container",
+    "proc_name": "curl",
+    "remote_ip": "10.96.0.1",
+    "remote_port": 443
+  },
+  "score": 40
+}

@@ -1,0 +1,20 @@
+{
+  "rule": "KS-RT-004",
+  "case": "near-miss",
+  "description": "sshd reading /etc/shadow is normal login handling",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "proc_name": "sshd",
+    "proc_cmdline": "sshd -D",
+    "file_path": "/etc/shadow"
+  }
+}

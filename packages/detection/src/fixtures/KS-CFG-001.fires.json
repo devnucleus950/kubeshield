@@ -1,0 +1,17 @@
+{
+  "rule": "KS-CFG-001",
+  "case": "fires",
+  "description": "the watcher reports legacy-batch as privileged",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: Privileged container",
+    "namespace": "batch",
+    "pod": "legacy-batch-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  },
+  "score": 80
+}

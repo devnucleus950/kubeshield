@@ -1,0 +1,15 @@
+{
+  "rule": "KS-CFG-008",
+  "case": "near-miss",
+  "description": "a shortened name is not the same check",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: Default service account",
+    "namespace": "legacy",
+    "pod": "old-cache-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "old-cache",
+    "image": "busybox:1.38.0",
+    "enrichment_status": "enriched"
+  }
+}

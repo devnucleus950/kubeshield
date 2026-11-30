@@ -1,0 +1,22 @@
+{
+  "rule": "KS-RT-009",
+  "case": "fires",
+  "description": "crontab writes a new job under /etc/cron.d",
+  "event": {
+    "origin": "runtime",
+    "namespace": "batch",
+    "pod": "legacy-batch-7d9f-xk2lp",
+    "workload_kind": "Deployment",
+    "workload_name": "legacy-batch",
+    "container_name": "app",
+    "image": "busybox:1.38.0",
+    "container_id": "45baa29390b3",
+    "enrichment_status": "enriched",
+    "workload_privileged": false,
+    "rule": "Schedule Cron Jobs",
+    "proc_name": "crontab",
+    "proc_cmdline": "crontab -e",
+    "file_path": "/etc/cron.d/persist"
+  },
+  "score": 60
+}

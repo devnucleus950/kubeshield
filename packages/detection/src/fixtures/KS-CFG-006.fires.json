@@ -1,0 +1,17 @@
+{
+  "rule": "KS-CFG-006",
+  "case": "fires",
+  "description": "old-cache uses busybox:latest",
+  "event": {
+    "origin": "k8s-watch",
+    "rule": "K8S Config: Unpinned image",
+    "namespace": "legacy",
+    "pod": "old-cache-55d4-2fcv8",
+    "workload_kind": "Deployment",
+    "workload_name": "old-cache",
+    "container_name": "app",
+    "image": "busybox:latest",
+    "enrichment_status": "enriched"
+  },
+  "score": 15
+}
