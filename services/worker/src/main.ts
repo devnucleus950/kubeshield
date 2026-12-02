@@ -4,6 +4,7 @@ import pg from 'pg';
 import { pino } from 'pino';
 import { loadConfigOrExit, workerConfigSchema } from '@kubeshield/shared';
 import { Consumer } from './consumer.js';
+import { RuleWatcher } from './rules.js';
 
 const config = loadConfigOrExit(workerConfigSchema);
 const logger = pino({ level: config.LOG_LEVEL, base: { service: 'worker' } });
@@ -18,7 +19,23 @@ redis.on('ready', () => logger.info('redis connected'));
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 4 });
 pool.on('error', (err) => logger.warn({ err: err.message }, 'postgres pool error'));
 
-const consumer = new Consumer({ config, redis, pool, logger });
+// Rules load before the first batch. If the files are broken the worker still
+// runs and stores events (without detections) until they are fixed.
+const rules = new RuleWatcher({
+  rulesFile: config.RULES_FILE,
+  suppressionsFile: config.SUPPRESSIONS_FILE,
+  pollMs: config.WORKER_RULES_POLL_MS,
+  logger,
+});
+await rules.start();
+
+const consumer = new Consumer({
+  config,
+  redis,
+  pool,
+  logger,
+  detection: { rules, protectedNamespaces: new Set(config.PROTECTED_NAMESPACES) },
+});
 consumer.start();
 
 let shuttingDown = false;
@@ -33,6 +50,7 @@ async function shutdown(signal: string): Promise<void> {
     process.exit(1);
   }, 15_000).unref();
 
+  rules.stop();
   await consumer.stop(); // finishes and acknowledges the current batch
   await Promise.allSettled([redis.quit(), pool.end()]);
   logger.info('shutdown complete');

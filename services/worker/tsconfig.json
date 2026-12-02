@@ -10,6 +10,9 @@
   "references": [
     {
       "path": "../../packages/shared"
+    },
+    {
+      "path": "../../packages/detection"
     }
   ]
 }

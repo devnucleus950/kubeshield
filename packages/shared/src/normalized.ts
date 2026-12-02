@@ -87,3 +87,18 @@ export function normalize(event: FalcoEvent, eventId: string, receivedAt: string
     raw: event,
   };
 }
+
+// Extension fields the k8s watcher adds to its events (section 8.6). They are
+// read ONLY when the ingest API marked the event as coming from the watcher
+// (origin k8s-watch, decided by the API key used): a runtime sender must not be
+// able to point an event at a pod of its choosing.
+export interface WatcherFields {
+  pod_uid: string | null;
+  check_id: string | null;
+}
+
+export function watcherFields(event: FalcoEvent, origin: 'runtime' | 'k8s-watch'): WatcherFields {
+  if (origin !== 'k8s-watch') return { pod_uid: null, check_id: null };
+  const f = event.output_fields;
+  return { pod_uid: str(f, 'ks.pod_uid'), check_id: str(f, 'ks.check_id') };
+}

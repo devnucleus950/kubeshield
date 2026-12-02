@@ -236,10 +236,18 @@ describe('worker: Postgres outage', () => {
 
     // A pool that refuses connections 8 times (more than WORKER_MAX_DELIVERIES = 5), then recovers.
     let failures = 8;
+    // Both ways the worker reaches Postgres (the workload lookup and the insert) fail.
+    const refuse = () => {
+      if (failures-- > 0) throw new Error('connect ECONNREFUSED 127.0.0.1:5433');
+    };
     const flaky = {
       connect: async () => {
-        if (failures-- > 0) throw new Error('connect ECONNREFUSED 127.0.0.1:5433');
+        refuse();
         return pool.connect();
+      },
+      query: async (text: string, values?: unknown[]) => {
+        refuse();
+        return pool.query(text, values);
       },
     } as unknown as pg.Pool;
 

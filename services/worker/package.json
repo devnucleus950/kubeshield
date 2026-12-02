@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@kubeshield/detection": "*",
     "@kubeshield/shared": "*",
     "ioredis": "^6.1.0",
     "pg": "^8.23.1",

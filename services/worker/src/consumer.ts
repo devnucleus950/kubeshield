@@ -5,6 +5,7 @@ import type pg from 'pg';
 import type { Logger } from 'pino';
 import { streamNames, type StreamNames, type WorkerConfig } from '@kubeshield/shared';
 import { processBatch, type Ctx, type Entry } from './batch.js';
+import type { DetectionCtx } from './detect.js';
 import { reclaimStuck } from './reclaim.js';
 import { ensureGroup, readNew, readOwnPending } from './streamIo.js';
 
@@ -14,6 +15,7 @@ export interface ConsumerOptions {
   pool: pg.Pool;
   logger: Logger;
   consumerName?: string;
+  detection?: DetectionCtx; // rules for the engine; without it events are stored undetected
   backoff?: { minMs: number; maxMs: number }; // defaults: 500 ms doubling up to 30 s
 }
 
@@ -45,6 +47,7 @@ export class Consumer {
       names: streamNames(opts.config.STREAM_PREFIX),
       maxDeliveries: opts.config.WORKER_MAX_DELIVERIES,
       logger: opts.logger,
+      detection: opts.detection,
     };
   }
 

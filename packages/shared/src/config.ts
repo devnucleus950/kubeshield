@@ -62,6 +62,8 @@ export const workerConfigSchema = z.object({
   WORKER_RECLAIM_IDLE_MS: z.coerce.number().int().min(0).default(60_000), // a message idle this long is taken over
   WORKER_RECLAIM_INTERVAL_MS: positiveInt.default(30_000), // how often the reclaim job runs
   ...ruleFiles,
+  // How often the worker checks the rule files for changes (hot reload).
+  WORKER_RULES_POLL_MS: positiveInt.default(5000),
   // Detections in these namespaces get the "protected namespace" score modifier.
   PROTECTED_NAMESPACES: csvList('payments,platform'),
 });
