@@ -19,6 +19,8 @@ unchanged, except the decisions recorded below.
 - Before each step, explain the new concept in 3 to 5 plain sentences.
 - Write only that step's files. Run its checkpoint and show real output.
 - One git commit per step, then STOP and wait for me to say continue.
+  (2026-12-03: for Phase 2 steps 5 to 10 I said: do them all without stopping,
+  still one commit per step with its checkpoint, then summarise at the end.)
 - At each stop, list every file created or changed in that step, each with
   a one-line plain explanation of what it is for.
 - Ask before adding any dependency not listed in section 4 of the spec,
