@@ -1,0 +1,16 @@
+{
+  "name": "@kubeshield/k8s-watcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Watches the cluster read-only: keeps the workloads tables current and reports risky pod settings.",
+  "dependencies": {
+    "@kubernetes/client-node": "^2.0.2",
+    "@kubeshield/shared": "*",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0"
+  },
+  "scripts": {
+    "start": "node --env-file=../../.env --import tsx src/main.ts"
+  }
+}

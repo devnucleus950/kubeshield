@@ -1,0 +1,14 @@
+{
+  "name": "@kubeshield/inspect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Command-line views of what KubeShield stored: events, detections, workloads, replay.",
+  "dependencies": {
+    "@kubeshield/shared": "*",
+    "pg": "^8.23.1"
+  },
+  "scripts": {
+    "start": "node --env-file=../../.env --import tsx src/cli.ts"
+  }
+}

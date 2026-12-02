@@ -1,7 +1,11 @@
-// `npm run dev`: runs the ingest API and the worker together, each under
-// `tsx watch` so they restart when you edit code. Ctrl+C stops both cleanly.
+// `npm run dev`: runs the ingest API, the worker and the k8s watcher together,
+// each under `tsx watch` so they restart when you edit code. Ctrl+C stops all
+// of them cleanly. With no watcher kubeconfig (no cluster yet) the watcher is
+// skipped with a warning, and the other two run as before.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const tsxCli = require.resolve('tsx/cli');
@@ -10,6 +14,19 @@ const services = [
   { name: 'ingest', entry: 'services/ingest/src/server.ts' },
   { name: 'worker', entry: 'services/worker/src/main.ts' },
 ];
+
+// The watcher needs its restricted kubeconfig (written by npm run k8s:up).
+try {
+  process.loadEnvFile('.env');
+} catch {
+  // no .env: the services will say what is missing
+}
+const kubeconfig = path.resolve(process.env.WATCHER_KUBECONFIG || '.kube/watcher.kubeconfig');
+if (existsSync(kubeconfig)) {
+  services.push({ name: 'k8s-watcher', entry: 'services/k8s-watcher/src/main.ts' });
+} else {
+  console.warn(`[dev] k8s-watcher skipped: no kubeconfig at ${kubeconfig}. Run npm run k8s:up to create the cluster and it.`);
+}
 
 const children = services.map(({ name, entry }) => {
   const child = spawn(process.execPath, [tsxCli, 'watch', '--env-file=.env', entry], { stdio: 'inherit' });

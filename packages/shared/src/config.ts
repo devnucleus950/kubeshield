@@ -81,6 +81,11 @@ export const watcherConfigSchema = z.object({
   CONFIG_CHECK_SKIP_NAMESPACES: csvList('kube-system,kube-public,kube-node-lease,local-path-storage'),
 });
 
+export const inspectConfigSchema = z.object({
+  ...common,
+  DATABASE_URL: z.string().min(1),
+});
+
 export const simulatorConfigSchema = z.object({
   ...common,
   INGEST_PORT: port.default(4000),
@@ -91,6 +96,7 @@ export type IngestConfig = z.infer<typeof ingestConfigSchema>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
 export type SimulatorConfig = z.infer<typeof simulatorConfigSchema>;
 export type WatcherConfig = z.infer<typeof watcherConfigSchema>;
+export type InspectConfig = z.infer<typeof inspectConfigSchema>;
 
 export class ConfigError extends Error {
   constructor(message: string) {

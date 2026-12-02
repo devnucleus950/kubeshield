@@ -14,10 +14,16 @@
       "path": "services/worker"
     },
     {
+      "path": "services/k8s-watcher"
+    },
+    {
       "path": "tools/simulator"
     },
     {
       "path": "tools/migrate"
+    },
+    {
+      "path": "tools/inspect"
     }
   ]
 }
