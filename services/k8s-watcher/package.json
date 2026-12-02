@@ -12,5 +12,8 @@
   },
   "scripts": {
     "start": "node --env-file=../../.env --import tsx src/main.ts"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
   }
 }

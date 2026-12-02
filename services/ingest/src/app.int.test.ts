@@ -193,3 +193,42 @@ describe('GET /v1/events (dev only)', () => {
     expect(Array.isArray(res.body.events)).toBe(true);
   });
 });
+
+describe('two keys: origin comes from the key (section 8.7)', () => {
+  const originOf = async (eventId: string) => {
+    const entries = await redis.xrange(stream, '-', '+');
+    const fields = entries.find(([, f]) => f[1] === eventId)![1];
+    return fields[fields.indexOf('origin') + 1];
+  };
+  const config = sampleFalcoEvent({ rule: 'K8S Config: Privileged container', priority: 'Critical' });
+
+  it('the runtime key gives origin runtime', async () => {
+    const res = await post(sampleFalcoEvent());
+    expect(res.status).toBe(202);
+    expect(await originOf(res.body.event_ids[0])).toBe('runtime');
+  });
+
+  it('the watcher key is accepted for K8S Config events and gives origin k8s-watch', async () => {
+    const res = await post([config, { ...config, rule: 'K8S Config: Unpinned image' }], WATCHER_KEY);
+    expect(res.status).toBe(202);
+    expect(await originOf(res.body.event_ids[0])).toBe('k8s-watch');
+    expect(await originOf(res.body.event_ids[1])).toBe('k8s-watch');
+  });
+
+  it('the watcher key gets 403 for any other rule, and nothing of that request is queued', async () => {
+    const res = await post([config, sampleFalcoEvent({ rule: 'Terminal shell in container' })], WATCHER_KEY);
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatchObject({ code: 'forbidden_rule', issues: [{ index: 1, path: 'rule' }] });
+    expect(await redis.xlen(stream)).toBe(0);
+  });
+
+  it('a runtime sender cannot set origin through the body', async () => {
+    const res = await post({ ...sampleFalcoEvent(), origin: 'k8s-watch' });
+    expect(res.status).toBe(202);
+    expect(await originOf(res.body.event_ids[0])).toBe('runtime');
+  });
+
+  it('the dev read endpoint accepts only the runtime key', async () => {
+    expect((await request(app).get('/v1/events?limit=1').set('x-api-key', WATCHER_KEY)).status).toBe(401);
+  });
+});

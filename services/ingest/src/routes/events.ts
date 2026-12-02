@@ -2,10 +2,10 @@
 import express, { Router } from 'express';
 import type { Redis } from 'ioredis';
 import type pg from 'pg';
-import { streamNames, type IngestConfig } from '@kubeshield/shared';
+import { streamNames, type IngestConfig, type Origin } from '@kubeshield/shared';
 import { HttpError } from '../errors.js';
 import { apiKey } from '../middleware/apiKey.js';
-import { publishEvents, validateBody } from '../ingest.js';
+import { assertAllowedForOrigin, publishEvents, validateBody } from '../ingest.js';
 import { latestEvents } from '../queries.js';
 
 export const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
@@ -28,13 +28,16 @@ export function eventsRouter(deps: { config: IngestConfig; redis: Redis; pool: p
   router.post(
     '/v1/events',
     rejectOversize,
-    apiKey(config.INGEST_API_KEY),
+    // Either key is accepted; which one decides the origin of the events.
+    apiKey({ runtime: config.INGEST_API_KEY, watcher: config.INGEST_WATCHER_KEY }),
     express.json({ limit: MAX_BODY_BYTES }),
     async (req, res) => {
+      const origin = res.locals.origin as Origin;
       const events = validateBody(req.body);
-      const { eventIds } = await publishEvents(redis, stream, config.STREAM_MAXLEN, events);
+      assertAllowedForOrigin(origin, events);
+      const { eventIds } = await publishEvents(redis, stream, config.STREAM_MAXLEN, events, origin);
       req.log.info(
-        { accepted: events.length, events: events.map((e, i) => ({ event_id: eventIds[i], rule: e.rule })) },
+        { accepted: events.length, origin, events: events.map((e, i) => ({ event_id: eventIds[i], rule: e.rule })) },
         'events accepted',
       );
       res.status(202).json({ accepted: events.length, event_ids: eventIds });
@@ -42,7 +45,7 @@ export function eventsRouter(deps: { config: IngestConfig; redis: Redis; pool: p
   );
 
   // Dev-only: look at what the worker has stored. Moves or goes away in Phase 4.
-  router.get('/v1/events', apiKey(config.INGEST_API_KEY), async (req, res) => {
+  router.get('/v1/events', apiKey({ runtime: config.INGEST_API_KEY }), async (req, res) => {
     const raw = req.query.limit;
     const limit = raw === undefined ? 50 : Number(raw);
     if (typeof raw === 'object' || !Number.isInteger(limit) || limit < 1 || limit > 500) {

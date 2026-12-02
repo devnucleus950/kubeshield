@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { pino } from 'pino';
 import { loadConfigOrExit, watcherConfigSchema } from '@kubeshield/shared';
+import { runChecks } from './checks.js';
+import { Emitter } from './emit.js';
 import { loadKubeConfig, makePodInformer, makeReplicaSetInformer, replicaSetLookup, Supervisor } from './kube.js';
 import { countWorkloads } from './store.js';
 import { WorkloadSync } from './sync.js';
@@ -29,7 +31,19 @@ pool.on('error', (err) => logger.warn({ err: err.message }, 'postgres pool error
 
 const replicaSets = makeReplicaSetInformer(kc);
 const pods = makePodInformer(kc);
-const sync = new WorkloadSync({ pool, logger, lookupReplicaSet: replicaSetLookup(replicaSets) });
+const emitter = new Emitter({ pool, logger, ingestUrl: config.INGEST_URL, apiKey: config.INGEST_WATCHER_KEY });
+const skipChecks = new Set(config.CONFIG_CHECK_SKIP_NAMESPACES);
+const sync = new WorkloadSync({
+  pool,
+  logger,
+  lookupReplicaSet: replicaSetLookup(replicaSets),
+  // Checks run on every add and update, so a container added later (kubectl debug)
+  // produces its own violation. kind's own namespaces are skipped (see the README);
+  // their pods are still stored above, so their runtime events are still enriched.
+  afterUpsert: async (pod, owner) => {
+    if (!skipChecks.has(pod.namespace)) emitter.submit(pod, owner, runChecks(pod));
+  },
+});
 
 pods.on('add', (pod) => sync.podChanged(pod));
 pods.on('update', (pod) => sync.podChanged(pod));
@@ -38,7 +52,7 @@ pods.on('delete', (pod) => sync.podDeleted(pod));
 const rsSupervisor = new Supervisor('replicasets', replicaSets, logger);
 const podSupervisor = new Supervisor('pods', pods, logger);
 
-logger.info({ kubeconfig: config.WATCHER_KUBECONFIG }, 'watcher starting');
+logger.info({ kubeconfig: config.WATCHER_KUBECONFIG, skip_checks_in: [...skipChecks] }, 'watcher starting');
 // ReplicaSets first, so a pod's Deployment can usually be found straight away.
 await rsSupervisor.start();
 await podSupervisor.start();
@@ -56,7 +70,16 @@ const status = setInterval(() => {
   void countWorkloads(pool)
     .then((w) =>
       logger.info(
-        { pods_tracked: pods.list().length, workloads_live: w.live, workloads_deleted: w.deleted, pending_writes: sync.pending },
+        {
+          pods_tracked: pods.list().length,
+          workloads_live: w.live,
+          workloads_deleted: w.deleted,
+          violations_emitted: emitter.stats.emitted,
+          violations_skipped_duplicates: emitter.stats.skipped,
+          violations_dropped: emitter.stats.dropped,
+          pending_writes: sync.pending,
+          pending_sends: emitter.pending,
+        },
         'status',
       ),
     )
@@ -76,8 +99,14 @@ async function shutdown(signal: string): Promise<void> {
 
   clearInterval(status);
   await Promise.allSettled([podSupervisor.stop(), rsSupervisor.stop()]);
+  // Up to 5 seconds to finish writing and sending what is queued.
+  const deadline = Date.now() + 5_000;
   const flushed = await sync.drain(5_000);
-  if (!flushed) logger.warn({ pending_writes: sync.pending }, 'some workload writes were not flushed in 5s');
+  const sent = await emitter.flush(Math.max(0, deadline - Date.now()));
+  emitter.stop();
+  if (!flushed || !sent) {
+    logger.warn({ pending_writes: sync.pending, pending_sends: emitter.pending }, 'not everything was flushed in 5s; it is picked up on the next start');
+  }
   await pool.end().catch(() => undefined);
   logger.info('shutdown complete');
   process.exit(0);

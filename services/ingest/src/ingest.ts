@@ -2,7 +2,7 @@
 // validate a request body, then publish the events to the Redis stream.
 import { randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { encodePayload, falcoEventSchema, type FalcoEvent } from '@kubeshield/shared';
+import { encodePayload, falcoEventSchema, type FalcoEvent, type Origin } from '@kubeshield/shared';
 import { HttpError, type Issue } from './errors.js';
 
 export const MAX_BATCH = 100;
@@ -40,6 +40,24 @@ export function validateBody(body: unknown): FalcoEvent[] {
   return events;
 }
 
+/** The only rule names the watcher key may send (section 8.7). */
+export const WATCHER_RULE_PREFIX = 'K8S Config:';
+
+/**
+ * The watcher key may submit configuration violations and nothing else, so a
+ * leaked watcher key cannot be used to fake runtime attacks. 403, not 400: the
+ * events are valid, the sender just may not send them.
+ */
+export function assertAllowedForOrigin(origin: Origin, events: readonly FalcoEvent[]): void {
+  if (origin !== 'k8s-watch') return;
+  const bad = events.findIndex((e) => !e.rule.startsWith(WATCHER_RULE_PREFIX));
+  if (bad !== -1) {
+    throw new HttpError(403, 'forbidden_rule', `The watcher key may only send rules starting with "${WATCHER_RULE_PREFIX}"`, [
+      { index: bad, path: 'rule', message: `must start with "${WATCHER_RULE_PREFIX}"` },
+    ]);
+  }
+}
+
 export interface Published {
   eventIds: string[];
   receivedAt: Date;
@@ -52,6 +70,7 @@ export async function publishEvents(
   stream: string,
   maxlen: number,
   events: FalcoEvent[],
+  origin: Origin = 'runtime',
 ): Promise<Published> {
   const receivedAt = new Date();
   const eventIds = events.map(() => randomUUID());
@@ -60,7 +79,8 @@ export async function publishEvents(
     const pipeline = redis.pipeline();
     events.forEach((event, i) => {
       // MAXLEN ~ : trim the stream to roughly this size (approximate is much cheaper).
-      pipeline.xadd(stream, 'MAXLEN', '~', maxlen, '*', 'event_id', eventIds[i]!, 'payload', encodePayload(event, receivedAt));
+      // origin travels as its own field, set here from the API key; the worker never reads it from the payload.
+      pipeline.xadd(stream, 'MAXLEN', '~', maxlen, '*', 'event_id', eventIds[i]!, 'payload', encodePayload(event, receivedAt), 'origin', origin);
     });
     const results = await pipeline.exec();
     const failed = !results || results.some(([err]) => err !== null);
