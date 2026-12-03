@@ -55,4 +55,4 @@ unchanged, except the decisions recorded below.
   KS-CFG-002 row in section 9.3 is a summary of it.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Progress: Phase 2 steps 1 to 8 done. Next: Phase 2 step 9.
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Progress: Phase 2 steps 1 to 9 done (drills in docs/failure-drills-phase2.md, local only). Next: Phase 2 step 10.

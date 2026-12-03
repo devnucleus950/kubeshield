@@ -64,6 +64,8 @@ export const workerConfigSchema = z.object({
   ...ruleFiles,
   // How often the worker checks the rule files for changes (hot reload).
   WORKER_RULES_POLL_MS: positiveInt.default(5000),
+  // How often the backfill job looks for late enrichment and missed detections.
+  WORKER_BACKFILL_INTERVAL_MS: positiveInt.default(30_000),
   // Detections in these namespaces get the "protected namespace" score modifier.
   PROTECTED_NAMESPACES: csvList('payments,platform'),
 });
