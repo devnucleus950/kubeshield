@@ -8,7 +8,7 @@ export const burst: Scenario = {
   defaultRate: 100,
   build(ctx) {
     const { rng } = ctx;
-    const c = makeContainer(rng);
+    const c = makeContainer(rng, ctx.target);
     const basePid = rng.int(10_000, 20_000);
     return Array.from({ length: 500 }, (_, i) =>
       accepted(0, falcoEvent(ctx, {

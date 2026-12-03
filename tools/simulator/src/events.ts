@@ -2,7 +2,7 @@
 // file knows how Falco formats it.
 import { FIELDS, type RuleDef } from './rules.js';
 import type { Rng } from './rng.js';
-import type { ScenarioContext, SimItem } from './scenario.js';
+import type { ScenarioContext, SimItem, TargetContainer } from './scenario.js';
 
 const APPS = ['payments', 'checkout', 'inventory', 'auth', 'search', 'orders'] as const;
 const IMAGES: Record<(typeof APPS)[number], string> = {
@@ -28,10 +28,11 @@ export interface Container {
   podIp: string;
 }
 
-// A fresh pod, like "payments-7d9f-xk2lp". Each scenario run gets its own.
-export function makeContainer(rng: Rng): Container {
+// A fresh pod, like "payments-7d9f-xk2lp". Each scenario run gets its own,
+// unless --pod / --container-id gave a real one to aim at (`target`).
+export function makeContainer(rng: Rng, target?: TargetContainer): Container {
   const app = rng.pick(APPS);
-  return {
+  const made: Container = {
     pod: `${app}-${rng.alnum(4)}-${rng.alnum(5)}`,
     containerId: rng.hex(12),
     containerName: app,
@@ -39,6 +40,8 @@ export function makeContainer(rng: Rng): Container {
     hostname: rng.pick(NODES),
     podIp: `10.244.${rng.int(0, 3)}.${rng.int(2, 250)}`,
   };
+  const real = Object.fromEntries(Object.entries(target ?? {}).filter(([, v]) => v !== undefined));
+  return { ...made, ...real };
 }
 
 export function publicIp(rng: Rng): string {

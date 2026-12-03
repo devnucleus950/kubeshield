@@ -14,6 +14,16 @@ export interface ScenarioContext {
   rng: Rng;
   namespace: string;
   start: Date; // the instant offsets are measured from
+  /** Set by --pod or --container-id: aim every event at this (real) container instead of a made-up one. */
+  target?: TargetContainer;
+}
+
+export interface TargetContainer {
+  pod?: string;
+  containerId?: string;
+  containerName?: string;
+  image?: string;
+  hostname?: string;
 }
 
 export interface Scenario {

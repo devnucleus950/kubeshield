@@ -4,7 +4,9 @@ import { createClient } from './client.js';
 import { buildPlan } from './plan.js';
 import { seedFrom } from './rng.js';
 import { execute, sendTimes, summarize } from './run.js';
+import type { TargetContainer } from './scenario.js';
 import { SCENARIOS, findScenario } from './scenarios/index.js';
+import { lookupPod, parseContainerId, TargetError } from './target.js';
 
 const USAGE = `Usage: npm run sim -- --scenario <name> [options]
 
@@ -19,6 +21,9 @@ Options:
   --rate <per-second>   send at a fixed rate; default is each scenario's natural timing
   --seed <value>        reproducible pod names, IPs and pids
   --namespace <name>    Kubernetes namespace in the events (default production)
+  --pod <ns>/<name>     aim at a real pod the k8s watcher knows: its namespace, pod name,
+                        container, image and 12-character container ID (reads DATABASE_URL)
+  --container-id <id>   use this 12-hex container ID (overrides the one --pod found)
   --dry-run             print the events as JSON instead of sending them
   --help`;
 
@@ -44,7 +49,9 @@ const { values } = (() => {
         count: { type: 'string' },
         rate: { type: 'string' },
         seed: { type: 'string' },
-        namespace: { type: 'string', default: 'production' },
+        namespace: { type: 'string' },
+        pod: { type: 'string' },
+        'container-id': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
       },
@@ -66,10 +73,28 @@ const count = positiveNumber('count', values.count) ?? 1;
 if (!Number.isInteger(count)) fail('--count must be a whole number');
 const rate = positiveNumber('rate', values.rate) ?? scenario.defaultRate;
 const seed = seedFrom(values.seed);
-const target = values.target ?? `http://127.0.0.1:${process.env.INGEST_PORT ?? '4000'}`;
+const ingestUrl = values.target ?? `http://127.0.0.1:${process.env.INGEST_PORT ?? '4000'}`;
 const apiKey = values['api-key'] ?? process.env.INGEST_API_KEY;
 
-const plan = buildPlan(scenario, { count, seed, namespace: values.namespace, start: new Date() });
+let target: TargetContainer | undefined;
+let namespace = values.namespace ?? 'production';
+try {
+  if (values.pod) {
+    const found = await lookupPod(process.env.DATABASE_URL, values.pod);
+    if (values.namespace && values.namespace !== found.namespace) fail('--namespace and --pod disagree; leave out --namespace');
+    namespace = found.namespace;
+    target = found;
+  }
+  if (values['container-id']) target = { ...target, containerId: parseContainerId(values['container-id']) };
+} catch (err) {
+  if (err instanceof TargetError) {
+    console.error(`error: ${err.message}`);
+    process.exit(2);
+  }
+  throw err;
+}
+
+const plan = buildPlan(scenario, { count, seed, namespace, start: new Date(), target });
 const times = sendTimes(plan, rate);
 
 // ---- dry run: show what would be sent, send nothing ----
@@ -94,11 +119,12 @@ if (values['dry-run']) {
 if (!apiKey) fail('no API key: set INGEST_API_KEY in .env or pass --api-key');
 
 const seconds = ((times.at(-1) ?? 0) / 1000).toFixed(1);
-console.log(`scenario ${scenario.name}: ${plan.length} event(s) x ${count} run(s) -> ${target}  (seed ${seed}, ~${seconds}s)`);
+const aim = target ? ` at ${namespace}/${target.pod ?? '(made-up pod)'} container ${target.containerId}` : '';
+console.log(`scenario ${scenario.name}: ${plan.length} event(s) x ${count} run(s)${aim} -> ${ingestUrl}  (seed ${seed}, ~${seconds}s)`);
 
 const verbose = plan.length <= 50;
 const outcomes = await execute(plan, {
-  send: createClient(target, apiKey),
+  send: createClient(ingestUrl, apiKey),
   rate,
   onOutcome(o, sentAtMs) {
     if (!verbose) return;

@@ -7,7 +7,7 @@ export const fileTamper: Scenario = {
   description: 'Write under /etc, write to a system binary directory, change a cron file (3 events, ~5 s)',
   build(ctx) {
     const { rng } = ctx;
-    const c = makeContainer(rng);
+    const c = makeContainer(rng, ctx.target);
     const shellPid = rng.int(5000, 9000);
     const pids = [shellPid + rng.int(1, 20), shellPid + rng.int(21, 40), shellPid + rng.int(41, 60)] as const;
     const proc = (name: string, cmdline: string, pid: number) => ({ name, cmdline, pid, ppid: shellPid, pname: 'sh' });

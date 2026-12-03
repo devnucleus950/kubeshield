@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Command-line views of what KubeShield stored: events, detections, workloads, replay.",
   "dependencies": {
+    "@kubeshield/detection": "*",
     "@kubeshield/shared": "*",
     "pg": "^8.23.1"
   },

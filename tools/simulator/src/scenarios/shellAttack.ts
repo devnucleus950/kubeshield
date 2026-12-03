@@ -9,7 +9,7 @@ export const shellAttack: Scenario = {
   description: 'Unexpected shell, suspicious tool, sensitive file read, outbound connection (4 events, ~11 s)',
   build(ctx) {
     const { rng } = ctx;
-    const c = makeContainer(rng);
+    const c = makeContainer(rng, ctx.target);
     const attackerIp = publicIp(rng);
 
     // One consistent process tree: runtime -> bash -> (curl, cat, curl).

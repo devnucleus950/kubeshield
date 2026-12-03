@@ -84,6 +84,9 @@ export const watcherConfigSchema = z.object({
 export const inspectConfigSchema = z.object({
   ...common,
   DATABASE_URL: z.string().min(1),
+  // replay re-runs the current rules, exactly as the worker would
+  ...ruleFiles,
+  PROTECTED_NAMESPACES: csvList('payments,platform'),
 });
 
 export const simulatorConfigSchema = z.object({

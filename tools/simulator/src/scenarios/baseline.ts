@@ -10,7 +10,7 @@ export const baseline: Scenario = {
   description: 'Low-priority background noise: package manager runs and config reads (20-50 events over ~30 s)',
   build(ctx) {
     const { rng } = ctx;
-    const pods: Container[] = [makeContainer(rng), makeContainer(rng), makeContainer(rng)];
+    const pods: Container[] = [makeContainer(rng, ctx.target), makeContainer(rng, ctx.target), makeContainer(rng, ctx.target)];
     const count = rng.int(20, 50);
     const offsets = Array.from({ length: count }, () => rng.int(0, SPAN_MS)).sort((a, b) => a - b);
 

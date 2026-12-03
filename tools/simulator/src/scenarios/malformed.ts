@@ -7,7 +7,7 @@ export const malformed: Scenario = {
   name: 'malformed',
   description: 'Six invalid payloads that must all be rejected (missing rule, bad time, wrong types, empty body, oversized, unknown priority)',
   build(ctx) {
-    const c = makeContainer(ctx.rng);
+    const c = makeContainer(ctx.rng, ctx.target);
     const valid = () =>
       falcoEvent(ctx, {
         rule: RULES.shell, container: c, offsetMs: 0,

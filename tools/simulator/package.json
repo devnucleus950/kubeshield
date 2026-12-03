@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@kubeshield/shared": "*"
+    "@kubeshield/shared": "*",
+    "pg": "^8.23.1"
   },
   "scripts": {
     "start": "node --env-file=../../.env --import tsx src/cli.ts"
