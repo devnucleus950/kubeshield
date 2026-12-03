@@ -25,7 +25,8 @@
     "k8s:up": "bash scripts/k8s-up.sh",
     "k8s:down": "bash scripts/k8s-down.sh",
     "k8s:watcher-kubeconfig": "bash scripts/watcher-kubeconfig.sh",
-    "inspect": "npm run -s start -w @kubeshield/inspect --"
+    "inspect": "npm run -s start -w @kubeshield/inspect --",
+    "e2e:phase2": "bash scripts/e2e-phase2.sh"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

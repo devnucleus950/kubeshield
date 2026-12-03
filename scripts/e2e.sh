@@ -57,7 +57,7 @@ fi
 
 step "Checking tools"
 for tool in node npm docker psql redis-cli jq curl openssl; do
-  command -v "$tool" >/dev/null || fail "$tool is not installed (see docs/setup.md)"
+  command -v "$tool" >/dev/null || fail "$tool is not installed (see the README)"
 done
 ok "node $(node --version), $(docker --version | cut -d, -f1)"
 
