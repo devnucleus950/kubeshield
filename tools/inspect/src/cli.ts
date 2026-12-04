@@ -6,6 +6,7 @@ import { inspectConfigSchema, loadConfigOrExit } from '@kubeshield/shared';
 import { detections } from './commands/detections.js';
 import { events } from './commands/events.js';
 import { explain } from './commands/explain.js';
+import { incident, incidents, tree } from './commands/incidents.js';
 import { replay } from './commands/replay.js';
 import { workloads } from './commands/workloads.js';
 
@@ -22,6 +23,12 @@ Commands:
   explain <event_id>  one event in full, its workload, every detection with its score breakdown
   replay              what the CURRENT rules would change in stored detections
                       options: --since 30m|1h|7d  --rule <id>  --dry-run (default)  --apply
+  incidents           correlated incidents, latest activity first: id, status, score, band, pod, stages
+                      options: --open  --min-score <n>  --limit <n> (50)
+                               --errors (detections the correlator gave up on: skipped_error)
+  incident <id>       one incident: title, summary, risk lines that add up, timeline, process tree
+                      (<id> may be a prefix of at least 6 characters)
+  tree <id>           just the process tree of one incident
 
 Every command accepts --json.`;
 
@@ -55,6 +62,8 @@ const { values, positionals } = (() => {
         since: { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
         apply: { type: 'boolean', default: false },
+        open: { type: 'boolean', default: false },
+        errors: { type: 'boolean', default: false },
         json: { type: 'boolean', default: false },
       },
     });
@@ -73,7 +82,8 @@ function intOption(name: string, value: string | undefined, fallback?: number): 
 const STATUSES = ['enriched', 'missing', 'not_applicable'];
 if (values.status && !STATUSES.includes(values.status)) fail(`--status must be one of ${STATUSES.join(', ')}`);
 if (values.apply && values['dry-run']) fail('choose --dry-run or --apply, not both');
-if (positionals.length > (command === 'explain' ? 1 : 0)) fail(`unexpected argument "${positionals.at(-1)}"`);
+const TAKES_ID = ['explain', 'incident', 'tree'];
+if (positionals.length > (TAKES_ID.includes(command) ? 1 : 0)) fail(`unexpected argument "${positionals.at(-1)}"`);
 
 const config = loadConfigOrExit(inspectConfigSchema);
 const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 2 });
@@ -111,6 +121,23 @@ try {
         apply: values.apply,
         json: values.json,
       });
+      break;
+    case 'incidents':
+      await incidents(pool, {
+        open: values.open,
+        minScore: intOption('min-score', values['min-score']),
+        limit: intOption('limit', values.limit, 50)!,
+        errors: values.errors,
+        json: values.json,
+      });
+      break;
+    case 'incident':
+      if (!positionals[0]) fail('incident needs an incident id (or a prefix of at least 6 characters)');
+      ok = await incident(pool, positionals[0], values.json);
+      break;
+    case 'tree':
+      if (!positionals[0]) fail('tree needs an incident id (or a prefix of at least 6 characters)');
+      ok = await tree(pool, positionals[0], values.json);
       break;
     default:
       fail(`unknown command "${command}"`);

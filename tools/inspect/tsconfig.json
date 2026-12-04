@@ -13,6 +13,12 @@
     },
     {
       "path": "../../packages/detection"
+    },
+    {
+      "path": "../../packages/correlation"
+    },
+    {
+      "path": "../../services/correlator"
     }
   ]
 }

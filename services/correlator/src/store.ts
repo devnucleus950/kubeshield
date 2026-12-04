@@ -402,12 +402,12 @@ export async function writeIncident(db: Queryable, inc: ComputedIncident): Promi
     await db.query(
       `INSERT INTO incident_processes (incident_id, node_id, container_id, pid, generation, parent_node_id, parent_pid,
                                        parent_missing, stub, is_root, name, parent_name, exe_path, cmdline,
-                                       first_seen, last_seen, detection_count)
+                                       first_seen, last_seen, detection_count, detection_ids)
        SELECT $1, x.node_id, x.container_id, x.pid, x.generation, x.parent_node_id, x.parent_pid, x.parent_missing, x.stub,
-              x.is_root, x.name, x.parent_name, x.exe_path, x.cmdline, x.first_seen, x.last_seen, x.detection_count
+              x.is_root, x.name, x.parent_name, x.exe_path, x.cmdline, x.first_seen, x.last_seen, x.detection_count, x.detection_ids
          FROM jsonb_to_recordset($2::jsonb) AS x(node_id int, container_id text, pid int, generation int, parent_node_id int,
               parent_pid int, parent_missing boolean, stub boolean, is_root boolean, name text, parent_name text,
-              exe_path text, cmdline text, first_seen timestamptz, last_seen timestamptz, detection_count int)`,
+              exe_path text, cmdline text, first_seen timestamptz, last_seen timestamptz, detection_count int, detection_ids uuid[])`,
       [
         inc.id,
         JSON.stringify(
@@ -415,7 +415,7 @@ export async function writeIncident(db: Queryable, inc: ComputedIncident): Promi
             node_id: n.nodeId, container_id: n.containerId, pid: n.pid, generation: n.generation, parent_node_id: n.parentNodeId,
             parent_pid: n.parentPid, parent_missing: n.parentMissing, stub: n.stub, is_root: n.isRoot, name: n.name,
             parent_name: n.parentName, exe_path: n.exePath, cmdline: n.cmdline, first_seen: iso(n.firstSeenMs),
-            last_seen: iso(n.lastSeenMs), detection_count: n.detectionCount,
+            last_seen: iso(n.lastSeenMs), detection_count: n.detectionCount, detection_ids: n.detectionIds,
           })),
         ),
       ],

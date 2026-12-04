@@ -13,7 +13,8 @@
     "test": "cd ../.. && KS_UNIT_ONLY=1 vitest run packages/correlation/"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "types": "src/index.ts"
 }
