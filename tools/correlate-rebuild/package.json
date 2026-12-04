@@ -1,0 +1,20 @@
+{
+  "name": "@kubeshield/correlate-rebuild",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Recomputes every incident from the detections; dry run by default.",
+  "dependencies": {
+    "@kubeshield/correlation": "*",
+    "@kubeshield/correlator": "*",
+    "@kubeshield/shared": "*",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0"
+  },
+  "scripts": {
+    "start": "node --env-file=../../.env --import tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@kubeshield/migrate": "*"
+  }
+}

@@ -87,6 +87,9 @@ re-emits an unchanged one.
 - `npm run fixtures:gen` regenerates packages/correlation/fixtures from the real rules (a test fails if stale).
 - `node --env-file=.env --import tsx scripts/loadgen.ts kubeshield_drill 50 10000` fills a separate
   database with detections for drills and the performance check (refuses the dev database).
+- `npm run correlate:rebuild` (dry run, default) / `-- --apply [--yes]`: recompute every incident from
+  the detections. Exit codes: 0 no differences / applied, 1 error or not confirmed, 2 lock held,
+  3 differences found (dry run).
 
 ## Phase 3 settings (all in .env.example, validated with zod)
 CORRELATOR_POLL_MS 2000, CORRELATOR_BATCH_SIZE 200, CORRELATOR_WAIT_ENRICH_SECONDS 600,
@@ -179,8 +182,26 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes).
 - (s15.6) Lock id 727003, per database (dev, test, e2e and drill databases each allow one).
   A second correlator logs the lock message and exits with code 2. If the lock's connection
   drops, the correlator pauses and retries taking the lock every poll; it never runs without it.
+- (s13) Rebuild dry run: the correlator's own computePod/writePod write into TEMPORARY copies of the
+  five Phase 3 tables (LIKE ... INCLUDING ALL, search_path pg_temp first), compared in SQL with the
+  real ones in one REPEATABLE READ snapshot, then rolled back. So "row for row" uses the same code
+  and column types. A dry run is allowed while a correlator runs; --apply takes lock 727003 and
+  refuses (exit 2) if it is held, then empties and refills the tables in ONE transaction.
+- (s13) Rebuild equality: incidents match by link set; compared are all incident columns except
+  history ones (id, created_at, updated_at, closed_at, reopen_count, merged_into), the previous
+  incident by its first_detection_id, risk lines and tree rows; outcomes by (outcome, incident's
+  first_detection_id). Merged tombstones are counted, not compared (a rebuild drops them; apply
+  resets reopen_count to 0). Status IS compared, so stale statuses (no correlator sweeping) show.
+  Detections still waiting for enrichment get no outcome; the live correlator decides them later.
+- (s13) `--apply` without `--yes`: prompts "Type yes" on a terminal; with no terminal it exits 1
+  and changes nothing.
+- (s13) Explanations contain rule names, so live and rebuild must use the same rule catalogue
+  (RULES_FILE); after a rule-name or scoring change, a dry run shows the stale incidents.
+- (s13) The rebuild test uses its own database `kubeshield_rebuild_test` (dropped and recreated
+  each run), because a rebuild covers a whole database. `@kubeshield/correlator/testdb` exports
+  the fixture-insert helpers.
 - (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
   separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-6 done. Next: step 7 (rebuild tool).
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-7 done. Next: step 8 (inspect additions).

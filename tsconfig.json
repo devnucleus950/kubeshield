@@ -30,6 +30,9 @@
     },
     {
       "path": "services/correlator"
+    },
+    {
+      "path": "tools/correlate-rebuild"
     }
   ]
 }

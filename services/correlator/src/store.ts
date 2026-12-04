@@ -50,24 +50,8 @@ interface QueueRow {
   enrichment_status: EnrichmentStatus;
 }
 
-/**
- * Detections with no outcome yet, oldest first. Ones still waiting for Phase 2's
- * backfill (enrichment missing, younger than the wait) are left out so they never
- * block the head of the queue.
- */
-export async function fetchQueue(db: Queryable, limit: number, waitCutoffMs: number): Promise<QueuedDetection[]> {
-  const { rows } = await db.query<QueueRow>(
-    `SELECT d.detection_id, d.rule_id, d.stage, d.score_final, d.category, d.suppressed, d.created_at,
-            d.event_id, e.occurred_at, e.pod_uid, e.enrichment_status
-       FROM detections d
-       JOIN events e ON e.event_id = d.event_id
-      WHERE NOT EXISTS (SELECT 1 FROM detection_outcomes o WHERE o.detection_id = d.detection_id)
-        AND NOT (e.enrichment_status = 'missing' AND e.pod_uid IS NULL AND d.created_at > $2)
-      ORDER BY d.created_at, d.detection_id
-      LIMIT $1`,
-    [limit, iso(waitCutoffMs)],
-  );
-  return rows.map((r) => ({
+function toQueued(r: QueueRow): QueuedDetection {
+  return {
     detectionId: r.detection_id,
     ruleId: r.rule_id,
     stage: r.stage,
@@ -80,7 +64,37 @@ export async function fetchQueue(db: Queryable, limit: number, waitCutoffMs: num
     podUid: r.pod_uid,
     createdAtMs: ms(r.created_at),
     enrichment: r.enrichment_status,
-  }));
+  };
+}
+
+const QUEUE_COLUMNS = `d.detection_id, d.rule_id, d.stage, d.score_final, d.category, d.suppressed, d.created_at,
+            d.event_id, e.occurred_at, e.pod_uid, e.enrichment_status`;
+
+/** Every detection, decided or not, in queue order (the rebuild tool starts from these). */
+export async function fetchAllDetections(db: Queryable): Promise<QueuedDetection[]> {
+  const { rows } = await db.query<QueueRow>(
+    `SELECT ${QUEUE_COLUMNS} FROM detections d JOIN events e ON e.event_id = d.event_id ORDER BY d.created_at, d.detection_id`,
+  );
+  return rows.map(toQueued);
+}
+
+/**
+ * Detections with no outcome yet, oldest first. Ones still waiting for Phase 2's
+ * backfill (enrichment missing, younger than the wait) are left out so they never
+ * block the head of the queue.
+ */
+export async function fetchQueue(db: Queryable, limit: number, waitCutoffMs: number): Promise<QueuedDetection[]> {
+  const { rows } = await db.query<QueueRow>(
+    `SELECT ${QUEUE_COLUMNS}
+       FROM detections d
+       JOIN events e ON e.event_id = d.event_id
+      WHERE NOT EXISTS (SELECT 1 FROM detection_outcomes o WHERE o.detection_id = d.detection_id)
+        AND NOT (e.enrichment_status = 'missing' AND e.pod_uid IS NULL AND d.created_at > $2)
+      ORDER BY d.created_at, d.detection_id
+      LIMIT $1`,
+    [limit, iso(waitCutoffMs)],
+  );
+  return rows.map(toQueued);
 }
 
 export interface OutcomeRow {
