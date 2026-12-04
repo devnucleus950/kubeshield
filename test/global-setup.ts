@@ -3,6 +3,7 @@
 // Unit-only runs (KS_UNIT_ONLY=1) and machines without Postgres skip this.
 import pg from 'pg';
 import { migrate } from '../tools/migrate/src/migrate.js';
+import { syncRolePasswords } from '../tools/migrate/src/roles.js';
 import { withDatabase } from '../packages/shared/src/config.js';
 
 export const TEST_DB = 'kubeshield_test';
@@ -25,4 +26,6 @@ export default async function setup(): Promise<void> {
     await admin.end();
   }
   await migrate(withDatabase(devUrl, TEST_DB));
+  // The Phase 3 roles are server-wide; make sure they can log in with the .env passwords.
+  await syncRolePasswords(devUrl);
 }

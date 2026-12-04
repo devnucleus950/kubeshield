@@ -81,6 +81,13 @@ Ingest accepts any valid ISO time, past included (no change needed for `--at`).
 The watcher reports each configuration violation ONCE per pod UID (emitted_violations); it never
 re-emits an unchanged one.
 
+## Phase 3 commands
+- `npm run dev` now also starts the correlator (skipped with a warning if CORRELATOR_DATABASE_URL is unset).
+- `npm run db:migrate` also sets the ks_correlator / ks_api passwords (and LOGIN) from the URLs in .env.
+- `npm run fixtures:gen` regenerates packages/correlation/fixtures from the real rules (a test fails if stale).
+- `node --env-file=.env --import tsx scripts/loadgen.ts kubeshield_drill 50 10000` fills a separate
+  database with detections for drills and the performance check (refuses the dev database).
+
 ## Phase 3 settings (all in .env.example, validated with zod)
 CORRELATOR_POLL_MS 2000, CORRELATOR_BATCH_SIZE 200, CORRELATOR_WAIT_ENRICH_SECONDS 600,
 CORRELATOR_MAX_ATTEMPTS 5, INCIDENT_QUIET_SECONDS 900, INCIDENT_MIN_OPEN_SCORE 25,
@@ -157,8 +164,23 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes).
   (clamp excluded), in breakdown order.
 - (s8, s12) The pod identity shown on an incident is taken from the event of its first linked
   detection every time the incident is rewritten, so live and rebuilt incidents agree.
+- (s4, s16) When a pass takes a full batch, the next pass starts at once instead of after
+  CORRELATOR_POLL_MS (a 10k backlog would otherwise need 50 x 2 s). Idle polling stays 2 s.
+- (s10) Detections waiting for enrichment are left out of the queue query until their wait is
+  over, so 200 of them can never block the head of the queue.
+- (s10) New posture findings are written (skipped_posture) inside their pod's transaction and
+  rescore that pod's incidents from the finding's time onward, so live scores equal a rebuild.
+- (s8) skipped_error notes hold only the error class and SQLSTATE code (e.g. "error P0001"),
+  never a driver message, which could quote data.
+- (s15.1) ks_api gets column-level SELECT on events (event_id, occurred_at) and detections
+  (detection_id, event_id, rule_id, stage, score_final, severity): it cannot read raw payloads,
+  command lines or reasons. Both roles get statement_timeout 10s at role level, and the services
+  also set it on every pool and on the lock client.
+- (s15.6) Lock id 727003, per database (dev, test, e2e and drill databases each allow one).
+  A second correlator logs the lock message and exits with code 2. If the lock's connection
+  drops, the correlator pauses and retries taking the lock every poll; it never runs without it.
 - (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
   separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-5 done. Next: step 6 (correlator service).
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-6 done. Next: step 7 (rebuild tool).
