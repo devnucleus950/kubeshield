@@ -2,6 +2,7 @@
 // Used only by *.test.ts files; not exported from index.ts.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { classify, decidePod, isGroupable, statusAt, type GroupConfig, type IncidentRef, type Outcome, type StoredIncident } from './group.js';
 import type { ProcessFields } from './process.js';
 import type { TreeInput } from './tree.js';
 import { kindOfCategory, type CorrDetection, type EnrichmentStatus } from './types.js';
@@ -87,4 +88,75 @@ export function shuffle<T>(items: readonly T[], seed: number): T[] {
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
   return out;
+}
+
+// ---- An in-memory correlator that drives decidePod the way the database store does ----
+
+export interface MemIncident extends StoredIncident {
+  mergedInto: string | null;
+  previousId: string | null;
+  reopenCount: number;
+  podUid: string;
+}
+
+export class MemoryCorrelator {
+  readonly known = new Map<string, CorrDetection & { createdAtMs: number; enrichment: EnrichmentStatus }>();
+  readonly outcomes = new Map<string, { outcome: Outcome; incidentId: string | null }>();
+  readonly incidents = new Map<string, MemIncident>();
+  private seq = 0;
+  constructor(readonly config: GroupConfig) {}
+
+  /** Detections become visible (committed). */
+  arrive(ds: readonly CorrDetection[], createdAtMs: number, enrichment: EnrichmentStatus = 'enriched'): void {
+    for (const d of ds) if (!this.known.has(d.detectionId)) this.known.set(d.detectionId, { ...d, createdAtMs, enrichment });
+  }
+
+  /** One pass: the queue is every known detection without an outcome. */
+  pass(nowMs: number, batchSize = Infinity): void {
+    const queue = [...this.known.values()].filter((d) => !this.outcomes.has(d.detectionId)).slice(0, batchSize);
+    const pods = new Set<string>();
+    for (const d of queue) {
+      const c = classify(d, d.enrichment, nowMs - d.createdAtMs, this.config);
+      if (c.kind === 'skip') this.outcomes.set(d.detectionId, { outcome: c.outcome, incidentId: null });
+      if (c.kind === 'group') pods.add(d.podUid!);
+    }
+    for (const pod of [...pods].sort()) this.pod(pod, nowMs);
+    for (const inc of this.incidents.values()) {
+      if (inc.status === 'open' && statusAt(inc.lastMs, nowMs, this.config.quietMs) === 'closed') inc.status = 'closed';
+    }
+  }
+
+  private pod(podUid: string, nowMs: number): void {
+    const window = [...this.known.values()].filter((d) => d.podUid === podUid && isGroupable(d));
+    const stored = [...this.incidents.values()].filter((i) => i.podUid === podUid && i.mergedInto === null);
+    const plan = decidePod({ window, stored, prior: [], config: this.config, nowMs });
+    const ids = new Map<number, string>();
+    const resolve = (r: IncidentRef) => ('existing' in r ? r.existing : ids.get(r.new)!);
+    for (const p of plan.incidents) if ('new' in p.ref) ids.set(p.ref.new, `inc-${++this.seq}`);
+    for (const p of plan.incidents) {
+      const id = resolve(p.ref);
+      const old = this.incidents.get(id);
+      const linked = p.session.linked;
+      this.incidents.set(id, {
+        id, podUid, firstDetectionId: linked[0]!.detectionId, firstMs: p.session.firstMs, lastMs: p.session.lastMs,
+        createdAtMs: old?.createdAtMs ?? nowMs, status: p.status, detectionIds: linked.map((d) => d.detectionId),
+        mergedInto: null, previousId: p.previous ? resolve(p.previous) : null,
+        reopenCount: (old?.reopenCount ?? 0) + (p.reopened ? 1 : 0),
+      });
+      for (const m of p.mergedIds) {
+        const merged = this.incidents.get(m)!;
+        this.incidents.set(m, { ...merged, mergedInto: id, status: 'closed', detectionIds: [] });
+      }
+    }
+    for (const [did, o] of plan.outcomes) this.outcomes.set(did, { outcome: o.outcome, incidentId: o.incident ? resolve(o.incident) : null });
+  }
+
+  live(): MemIncident[] {
+    return [...this.incidents.values()].filter((i) => i.mergedInto === null);
+  }
+
+  /** The incidents as sets of detection ids, sorted: what "same incident" means across runs. */
+  linkSets(): string[][] {
+    return this.live().map((i) => [...i.detectionIds].sort()).sort((a, b) => (a[0]! < b[0]! ? -1 : 1));
+  }
 }

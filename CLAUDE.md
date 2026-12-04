@@ -120,8 +120,21 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes).
   deletes its outcomes, which puts its detections back in the queue (what a rebuild needs).
 - (s8) Migration 007 also adds two indexes on evidence tables (detections (created_at, id) for
   the queue, events (pod_uid, occurred_at)). Indexes only; no evidence row or column changes.
+- (s10) An incident's first/last event time span its whole session, including detections dropped
+  by the cap (activity that continues keeps it open); its tree and score use linked ones only.
+- (s10) Reopen: when a pass changes a stored incident's links and the injected clock says it is
+  within the quiet period, a closed incident becomes open with reopen_count + 1. A late detection
+  that is itself older than the quiet period extends a closed incident without reopening it.
+- (s10) Link back is recomputed for every incident a pass rewrites (the most recent earlier
+  incident on the pod that ended at most INCIDENT_LINK_BACK_SECONDS before it began), so merges
+  never leave it pointing at a merged incident, and a rebuild finds the same one.
+- (s10) An incident whose first detection was deleted (Phase 2 replay) matches the session of its
+  earliest remaining linked detection.
+- (s16) The grouping property test also replays the fixtures in 20 shuffled orders with random
+  batch sizes through an in-memory driver (testing.ts) and checks it ends equal to one pass over
+  everything, i.e. the "live equals rebuild" property in pure code.
 - (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
   separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-2 done. Next: step 3 (grouping).
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-3 done. Next: step 4 (risk scoring).
