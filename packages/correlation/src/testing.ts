@@ -2,8 +2,10 @@
 // Used only by *.test.ts files; not exported from index.ts.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { classify, decidePod, isGroupable, statusAt, type GroupConfig, type IncidentRef, type Outcome, type StoredIncident } from './group.js';
+import { classify, decidePod, groupPod, isGroupable, statusAt, type GroupConfig, type IncidentRef, type Outcome, type StoredIncident } from './group.js';
+import { materializeIncident, type IncidentFacts } from './incident.js';
 import type { ProcessFields } from './process.js';
+import { parseScoring } from './score.js';
 import type { TreeInput } from './tree.js';
 import { kindOfCategory, type CorrDetection, type EnrichmentStatus } from './types.js';
 
@@ -159,4 +161,43 @@ export class MemoryCorrelator {
   linkSets(): string[][] {
     return this.live().map((i) => [...i.detectionIds].sort()).sort((a, b) => (a[0]! < b[0]! ? -1 : 1));
   }
+}
+
+// ---- Fixture -> incident facts, as the store will do it ----
+
+export function realScoring() {
+  const r = parseScoring(readFileSync(fileURLToPath(new URL('../../../rules/scoring.yaml', import.meta.url)), 'utf8'));
+  if (!r.ok) throw new Error(r.error);
+  return r.config;
+}
+
+/** The incidents a fixture produces in one pass (no stored state), per pod, in time order. */
+export function fixtureIncidents(f: FixtureFile, posture: CorrDetection[] = []): IncidentFacts[] {
+  const scoring = realScoring();
+  const names = fixtureRuleNames(f);
+  const out: IncidentFacts[] = [];
+  for (const pod of f.pods) {
+    const ds = fixtureDetections(f).filter((d) => d.podUid === pod.pod_uid);
+    const sessions = groupPod(ds, { quietMs: 900_000, minOpenScore: 25, maxDetections: 5000 }).filter((s) => s.anchored);
+    let previousLastMs: number | null = null;
+    for (const session of sessions) {
+      const linkedIds = new Set(session.linked.map((d) => d.detectionId));
+      const events = fixtureTreeInputs(f, pod.pod_uid)
+        .map((e) => ({ ...e, detectionIds: e.detectionIds.filter((id) => linkedIds.has(id)) }))
+        .filter((e) => e.detectionIds.length > 0);
+      out.push(
+        materializeIncident(
+          {
+            session,
+            pod: { podUid: pod.pod_uid, namespace: pod.namespace, podName: pod.pod_name, workloadKind: pod.workload_kind, workloadName: pod.workload_name },
+            events, posture: posture.filter((p) => p.podUid === pod.pod_uid), ruleNames: names,
+            previousLastMs: previousLastMs !== null && session.firstMs - previousLastMs <= 3_600_000 ? previousLastMs : null,
+          },
+          { scoring, maxDetections: 5000 },
+        ),
+      );
+      previousLastMs = session.lastMs;
+    }
+  }
+  return out;
 }
