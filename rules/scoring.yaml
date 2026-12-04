@@ -1,0 +1,43 @@
+# KubeShield incident risk scoring (Phase 3).
+#
+# An incident's score is built from named lines that always add up:
+#   base          the highest single detection score in the incident
+#   stage_spread  points for each distinct attack stage beyond the first
+#   progression   points when stages, by first appearance, move forward through stage_order
+#   repeat        points for each extra occurrence of the same rule
+#   posture       points for each distinct configuration finding on the pod
+#   clamp         brings a total above 100 back to 100
+# Detection scores already include Phase 2's protected-namespace and privileged
+# modifiers, so neither is added again here.
+#
+# The correlator re-reads this file every 5 seconds. A broken edit is logged and
+# the previous config stays in force. Existing incidents are not rescored by a
+# reload: they pick up new numbers when they next change, or with
+# `npm run correlate:rebuild -- --apply`. Bump `version` when you change numbers:
+# every incident stores the version it was scored with (logic_version).
+
+version: 1
+
+# Severity bands, the same as Phase 2's: low 0-24, medium 25-49, high 50-74, critical 75-100.
+bands: { low: 0, medium: 25, high: 50, critical: 75 }
+
+# Every stage the runtime rules in detections.yaml use, in attack order (MITRE ATT&CK
+# tactic order). A test fails if a rule's stage is missing here, or if a stage here is
+# used by no runtime rule.
+stage_order:
+  - execution
+  - persistence
+  - privilege_escalation
+  - defense_evasion
+  - credential_access
+  - discovery
+  - command_and_control
+
+factors:
+  stage_spread: { points_per_extra_stage: 8, max: 24 }
+  progression: { min_forward_moves: 2, points: 10 }
+  repeat: { points_per_extra: 2, max: 10 }
+  # lookback_seconds 0 = no limit: a finding counts for the life of the pod. The watcher
+  # reports each violation once per pod, and the pod fields it checks cannot change while
+  # the pod runs. A finding counts only if its event time is not after the incident's last event.
+  posture: { points_per_check: 5, max: 15, lookback_seconds: 0 }

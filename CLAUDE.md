@@ -133,8 +133,17 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes).
 - (s16) The grouping property test also replays the fixtures in 20 shuffled orders with random
   batch sizes through an in-memory driver (testing.ts) and checks it ends equal to one pass over
   everything, i.e. the "live equals rebuild" property in pure code.
+- (s11) stage_order in rules/scoring.yaml uses the real snake_case stages of the runtime rules
+  in the shared STAGES (MITRE) order: execution, persistence, privilege_escalation,
+  defense_evasion, credential_access, discovery, command_and_control. Discovery comes after
+  credential access in that order, so kill-chain (recon before the credential read) scores two
+  forward moves, not three; that still earns `progression`.
+- (s11) Factor lines with 0 points are left out (the brief's contrast case: base 30 and nothing
+  else). `base` ties pick the lowest rule id. Hand-calculated scores: kill-chain 100 (raw 120),
+  two-pods 100 and 100, pid-reuse 96, late-bridge 63 and 88 before the merge, 100 after.
+- (s11) logic_version = "p3.1+scoring.v<version>" (code constant LOGIC_CODE_VERSION).
 - (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
   separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-3 done. Next: step 4 (risk scoring).
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-4 done. Next: step 5 (explanations).
