@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apiConfigSchema,
   ConfigError,
+  correlatorConfigSchema,
   ingestConfigSchema,
   parseConfig,
   watcherConfigSchema,
@@ -76,5 +78,28 @@ describe('parseConfig', () => {
 describe('withDatabase', () => {
   it('swaps only the database name', () => {
     expect(withDatabase(good.DATABASE_URL, 'kubeshield_test')).toBe('postgres://u:p@127.0.0.1:5433/kubeshield_test');
+  });
+});
+
+describe('Phase 3 settings', () => {
+  it('correlator: brief defaults', () => {
+    const c = parseConfig(correlatorConfigSchema, { CORRELATOR_DATABASE_URL: 'postgres://ks_correlator:x@127.0.0.1:5433/kubeshield' });
+    expect(c).toMatchObject({
+      CORRELATOR_POLL_MS: 2000, CORRELATOR_BATCH_SIZE: 200, CORRELATOR_WAIT_ENRICH_SECONDS: 600, CORRELATOR_MAX_ATTEMPTS: 5,
+      INCIDENT_QUIET_SECONDS: 900, INCIDENT_MIN_OPEN_SCORE: 25, INCIDENT_LINK_BACK_SECONDS: 3600,
+      INCIDENT_MAX_DETECTIONS: 5000, SCORING_FILE: 'rules/scoring.yaml',
+    });
+  });
+
+  it('correlator: needs its own database URL', () => {
+    expect(() => parseConfig(correlatorConfigSchema, {})).toThrow(/CORRELATOR_DATABASE_URL/);
+  });
+
+  it('api: loopback by default, port 4100, limit 200; the key must be 32+ random bytes as hex', () => {
+    const key = 'ab'.repeat(32);
+    const c = parseConfig(apiConfigSchema, { API_DATABASE_URL: 'postgres://ks_api:x@h/db', API_READ_KEY: key });
+    expect(c).toMatchObject({ API_HOST: '127.0.0.1', API_PORT: 4100, API_MAX_LIMIT: 200 });
+    expect(() => parseConfig(apiConfigSchema, { API_DATABASE_URL: 'x', API_READ_KEY: 'short' })).toThrow(/API_READ_KEY/);
+    expect(() => parseConfig(apiConfigSchema, { API_DATABASE_URL: 'x', API_READ_KEY: 'Z'.repeat(64) })).toThrow(/API_READ_KEY/);
   });
 });

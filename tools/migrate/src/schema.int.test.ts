@@ -127,3 +127,67 @@ describe('migrations 002 to 005', () => {
     await pool.query('DELETE FROM emitted_violations WHERE dedupe_key = $1', [key]);
   });
 });
+
+describe('migrations 006 and 007 (Phase 3)', () => {
+  async function incident(overrides: Record<string, unknown> = {}): Promise<string> {
+    const id = randomUUID();
+    const d = {
+      id, pod_uid: podUid, status: 'open', first_event_time: '2026-01-01T00:00:00Z', last_event_time: '2026-01-01T00:01:00Z',
+      first_detection_id: randomUUID(), detection_count: 1, stages: ['execution'], peak_score: 50, risk_score: 50,
+      risk_band: 'high', title: 't', summary: 's', explanation: '{}', logic_version: 'test', ...overrides,
+    };
+    const cols = Object.keys(d);
+    await pool.query(`INSERT INTO incidents (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(d));
+    return id;
+  }
+  const dropIncident = (id: string) => pool.query('DELETE FROM incidents WHERE id = $1', [id]);
+
+  it('incidents refuse bad status, band, scores, times and a merged incident that is still open', async () => {
+    await expect(incident({ status: 'pending' })).rejects.toThrow(/incidents_status/);
+    await expect(incident({ risk_band: 'severe' })).rejects.toThrow(/incidents_band/);
+    await expect(incident({ risk_score: 101 })).rejects.toThrow(/incidents_scores/);
+    await expect(incident({ first_event_time: '2026-01-02T00:00:00Z' })).rejects.toThrow(/incidents_times/);
+    const survivor = await incident();
+    await expect(incident({ merged_into: survivor })).rejects.toThrow(/incidents_merged_closed/);
+    await incident({ merged_into: survivor, status: 'closed' });
+    await dropIncident(survivor); // cascades to the merged one
+    const { rows } = await pool.query('SELECT count(*)::int AS n FROM incidents WHERE pod_uid = $1', [podUid]);
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('a detection links to at most one incident; outcomes are consistent; deleting the incident re-queues it', async () => {
+    const ev = await insertEvent();
+    const did = randomUUID();
+    await detection(ev, { detection_id: did, rule_id: 'P3' });
+    const a = await incident();
+    const b = await incident();
+    await pool.query('INSERT INTO incident_detections (detection_id, incident_id) VALUES ($1, $2)', [did, a]);
+    await expect(pool.query('INSERT INTO incident_detections (detection_id, incident_id) VALUES ($1, $2)', [did, b])).rejects.toThrow(
+      /incident_detections_pkey/,
+    );
+    await expect(
+      pool.query(`INSERT INTO detection_outcomes (detection_id, outcome, decided_at) VALUES ($1, 'linked', now())`, [did]),
+    ).rejects.toThrow(/detection_outcomes_linked/);
+    await expect(
+      pool.query(`INSERT INTO detection_outcomes (detection_id, outcome, decided_at) VALUES ($1, 'maybe', now())`, [did]),
+    ).rejects.toThrow(/detection_outcomes_outcome/);
+    await pool.query(`INSERT INTO detection_outcomes (detection_id, outcome, incident_id, decided_at) VALUES ($1, 'linked', $2, now())`, [did, a]);
+    await dropIncident(a);
+    const left = await pool.query('SELECT count(*)::int AS n FROM detection_outcomes WHERE detection_id = $1', [did]);
+    expect(left.rows[0].n).toBe(0);
+    await dropIncident(b);
+  });
+
+  it('incident_processes caps command lines at 4096 characters', async () => {
+    const inc = await incident();
+    const row = (cmd: string, node: number) =>
+      pool.query(
+        `INSERT INTO incident_processes (incident_id, node_id, pid, generation, cmdline, first_seen, last_seen)
+         VALUES ($1, $2, 7, 0, $3, now(), now())`,
+        [inc, node, cmd],
+      );
+    await row('a'.repeat(4096), 1);
+    await expect(row('a'.repeat(4097), 2)).rejects.toThrow(/incident_processes_cmdline_cap/);
+    await dropIncident(inc);
+  });
+});

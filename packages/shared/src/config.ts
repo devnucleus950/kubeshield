@@ -97,6 +97,45 @@ export const simulatorConfigSchema = z.object({
   INGEST_API_KEY: z.string().min(1, 'is required so the simulator can authenticate'),
 });
 
+// ---- Phase 3 ----
+
+// The correlator and the rebuild tool connect as ks_correlator: they can read the
+// evidence tables and write only the Phase 3 result tables.
+const correlation = {
+  CORRELATOR_DATABASE_URL: z.string().min(1),
+  CORRELATOR_POLL_MS: positiveInt.default(2000), // how often it looks for detections without an outcome
+  CORRELATOR_BATCH_SIZE: positiveInt.max(10_000).default(200), // detections handled per pass
+  CORRELATOR_WAIT_ENRICH_SECONDS: z.coerce.number().int().min(0).default(600), // wait for Phase 2 backfill
+  CORRELATOR_MAX_ATTEMPTS: positiveInt.default(5), // failures on one detection before skipped_error
+  INCIDENT_QUIET_SECONDS: positiveInt.default(900), // silence on a pod before its incident closes
+  INCIDENT_MIN_OPEN_SCORE: z.coerce.number().int().min(0).max(100).default(25), // lowest score that may start one
+  INCIDENT_LINK_BACK_SECONDS: z.coerce.number().int().min(0).default(3600),
+  INCIDENT_MAX_DETECTIONS: positiveInt.default(5000), // links stored per incident; extras are counted
+  SCORING_FILE: z.string().min(1).default('rules/scoring.yaml'),
+  // Rule names for the explanations come from the rule catalogue.
+  ...ruleFiles,
+};
+
+export const correlatorConfigSchema = z.object({ ...common, ...correlation });
+
+export const rebuildConfigSchema = z.object({ ...common, ...correlation });
+
+// At least 32 random bytes as hex: `npm run env:init` generates it.
+const readKey = z.string().regex(/^[0-9a-f]{64,}$/, 'must be at least 64 hex characters (32 random bytes: openssl rand -hex 32)');
+
+export const apiConfigSchema = z.object({
+  ...common,
+  API_DATABASE_URL: z.string().min(1), // the SELECT-only ks_api role
+  API_HOST: z.string().min(1).default('127.0.0.1'), // loopback unless deliberately changed
+  API_PORT: port.default(4100),
+  API_READ_KEY: readKey,
+  API_MAX_LIMIT: positiveInt.max(1000).default(200),
+});
+
+export type CorrelatorConfig = z.infer<typeof correlatorConfigSchema>;
+export type RebuildConfig = z.infer<typeof rebuildConfigSchema>;
+export type ApiConfig = z.infer<typeof apiConfigSchema>;
+
 export type IngestConfig = z.infer<typeof ingestConfigSchema>;
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
 export type SimulatorConfig = z.infer<typeof simulatorConfigSchema>;
