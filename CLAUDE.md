@@ -90,6 +90,8 @@ re-emits an unchanged one.
 - `npm run correlate:rebuild` (dry run, default) / `-- --apply [--yes]`: recompute every incident from
   the detections. Exit codes: 0 no differences / applied, 1 error or not confirmed, 2 lock held,
   3 differences found (dry run).
+- `npm run api` starts the read API alone (127.0.0.1:4100, ks_api); `npm run dev` starts it too when
+  API_DATABASE_URL and API_READ_KEY are set. Every /v1 call needs header `x-api-key: $API_READ_KEY`.
 - `npm run inspect -- incidents [--open] [--min-score N] [--limit N] [--errors]`, `inspect -- incident <id>`,
   `inspect -- tree <id>` (id prefix of 6+ characters; ambiguous prefixes list matches and exit 1).
 
@@ -216,9 +218,22 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 - (s13) `inspect incidents` hides merged incidents (and says how many) and shows reopen counts;
   `--errors` lists skipped_error outcomes (the correlator's give-up log line points to it).
   inspect reads with DATABASE_URL like the Phase 2 commands (it also reads detection_outcomes).
+- (s13) API: the ks_api role and its column grants already came with migration 008 (step 6), so step 9
+  adds no migration. Only GET is allowed (HEAD and OPTIONS are 405 too: no preflight, no CORS).
+  `before` is the opaque-looking but plain cursor `<last_event_time ISO ms>_<id>` returned as
+  `next_before` (null on the last page); order is (last_event_time, id) DESC. Unknown, repeated or
+  malformed query parameters are 400 with a message naming the parameter, never echoing the value;
+  an oversized `limit` is clamped and the response says which `limit` was used. The detail endpoint
+  takes no query parameters; ids are matched case-insensitively.
+- (s13, s15.2) Tree text stored raw as evidence (name, parent_name, exe_path, cmdline) is sanitised by
+  the API on the way out and cut (cmdline 1024, names 200); explanation, title and summary are
+  returned exactly as stored (sanitised on the way in). 500 bodies carry the request id; the log line
+  has the request id and error class/code only. /healthz never touches the database.
+- (s16) Drill 8 done in step 9 (API up, Postgres stopped and restarted): generic 500s with request
+  ids, no stack, healthz still ok, recovery on the second call after Postgres came back.
 - (s6) `@kubeshield/correlation/testing` exports the fixture helpers for other packages' tests.
 - (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
   separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
 
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-8 done. Next: step 9 (read-only API).
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: steps 1-9 done. Next: step 10 (e2e, drills, README, acceptance).

@@ -1,5 +1,5 @@
 // `npm run dev`: runs the ingest API, the worker, the k8s watcher and (Phase 3) the
-// correlator together,
+// correlator and the read API together,
 // each under `tsx watch` so they restart when you edit code. Ctrl+C stops all
 // of them cleanly. With no watcher kubeconfig (no cluster yet) the watcher is
 // skipped with a warning, and the other two run as before.
@@ -34,6 +34,13 @@ if (process.env.CORRELATOR_DATABASE_URL) {
   services.push({ name: 'correlator', entry: 'services/correlator/src/main.ts' });
 } else {
   console.warn('[dev] correlator skipped: CORRELATOR_DATABASE_URL is not set. Run npm run env:init, then npm run db:migrate.');
+}
+
+// Phase 3: the read API connects as ks_api and needs its key (both from npm run env:init).
+if (process.env.API_DATABASE_URL && process.env.API_READ_KEY) {
+  services.push({ name: 'api', entry: 'services/api/src/main.ts' });
+} else {
+  console.warn('[dev] read API skipped: API_DATABASE_URL or API_READ_KEY is not set. Run npm run env:init, then npm run db:migrate.');
 }
 
 const children = services.map(({ name, entry }) => {
