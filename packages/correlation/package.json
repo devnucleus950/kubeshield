@@ -1,0 +1,19 @@
+{
+  "name": "@kubeshield/correlation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@kubeshield/shared": "*",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "test": "cd ../.. && KS_UNIT_ONLY=1 vitest run packages/correlation/"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "src/index.ts"
+}

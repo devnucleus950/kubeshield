@@ -14,6 +14,11 @@ export const FIELDS = {
   procPid: 'proc.pid',
   procPpid: 'proc.ppid',
   procPname: 'proc.pname',
+  // Container-namespace pids (the container's main process is 1) and the
+  // executable path: what the Phase 3 process tree uses (see packages/correlation/src/process.ts).
+  procVpid: 'proc.vpid',
+  procPvpid: 'proc.pvpid',
+  procExepath: 'proc.exepath',
   user: 'user.name',
   fdName: 'fd.name',
   clientIp: 'fd.cip',
@@ -83,6 +88,14 @@ export const RULES = {
     priority: 'Notice',
     tags: ['file', 'mitre_persistence'],
     message: 'Cron jobs were scheduled to run',
+  },
+
+  // kill-chain recon: asking the cluster about itself
+  k8sApi: {
+    rule: 'Contact K8S API Server From Container',
+    priority: 'Notice',
+    tags: ['network', 'k8s', 'container', 'mitre_discovery'],
+    message: 'Unexpected connection to K8s API Server from container',
   },
 
   // baseline noise: low priority, no attack tags

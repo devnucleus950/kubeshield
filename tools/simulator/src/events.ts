@@ -26,6 +26,8 @@ export interface Container {
   image: string;
   hostname: string;
   podIp: string;
+  /** Set when the target names its own namespace (two-pods with --pod); otherwise ctx.namespace. */
+  namespace?: string;
 }
 
 // A fresh pod, like "payments-7d9f-xk2lp". Each scenario run gets its own,
@@ -55,6 +57,10 @@ export interface Proc {
   ppid: number;
   pname: string;
   user?: string;
+  /** Container-namespace pid and parent pid (proc.vpid, proc.pvpid) and the executable path. Phase 3 scenarios set them. */
+  vpid?: number;
+  pvpid?: number;
+  exepath?: string;
 }
 
 export interface EventSpec {
@@ -75,9 +81,14 @@ function falcoTimestamp(start: Date, offsetMs: number, rng: Rng): string {
 export function falcoEvent(ctx: ScenarioContext, spec: EventSpec): Record<string, unknown> {
   const { rule, container: c, proc, extraFields } = spec;
   const user = proc.user ?? 'root';
+  const namespace = c.namespace ?? ctx.namespace;
   const output =
     `${rule.message} (user=${user} process=${proc.name} cmdline=${proc.cmdline} ` +
-    `pid=${proc.pid} pod=${c.pod} ns=${ctx.namespace} container_id=${c.containerId} image=${c.image})`;
+    `pid=${proc.pid} pod=${c.pod} ns=${namespace} container_id=${c.containerId} image=${c.image})`;
+  const lineage: Record<string, unknown> = {};
+  if (proc.vpid !== undefined) lineage[FIELDS.procVpid] = proc.vpid;
+  if (proc.pvpid !== undefined) lineage[FIELDS.procPvpid] = proc.pvpid;
+  if (proc.exepath !== undefined) lineage[FIELDS.procExepath] = proc.exepath;
   return {
     time: falcoTimestamp(ctx.start, spec.offsetMs, ctx.rng),
     rule: rule.rule,
@@ -86,7 +97,7 @@ export function falcoEvent(ctx: ScenarioContext, spec: EventSpec): Record<string
     hostname: c.hostname,
     tags: spec.tags ?? rule.tags,
     output_fields: {
-      [FIELDS.namespace]: ctx.namespace,
+      [FIELDS.namespace]: namespace,
       [FIELDS.pod]: c.pod,
       [FIELDS.containerId]: c.containerId,
       [FIELDS.containerName]: c.containerName,
@@ -97,6 +108,7 @@ export function falcoEvent(ctx: ScenarioContext, spec: EventSpec): Record<string
       [FIELDS.procPpid]: proc.ppid,
       [FIELDS.procPname]: proc.pname,
       [FIELDS.user]: user,
+      ...lineage,
       ...extraFields,
     },
   };

@@ -1,12 +1,9 @@
 # KubeShield
 
-Kubernetes runtime security platform. Building in phases. Phase 1 is
-finished (spec: docs/phase1.md). The current spec is docs/phase2.md.
-Read it before starting work.
-
-## About the developer
-Beginner with Kubernetes, Redis Streams and event pipelines.
-Knows JavaScript, React, Next.js, Express. Learning TypeScript backends.
+Kubernetes runtime security platform. Building in phases. Phases 1 and 2
+are finished (specs: docs/phase1.md, docs/phase2.md). The current spec is
+docs/phase3.md. Read it before starting work. The briefs are local only and
+never committed. Notes about the developer live in CLAUDE.local.md (git-ignored).
 
 ## Environment
 Ubuntu Linux, bash, native Docker Engine (no Docker Desktop, no WSL).
@@ -54,5 +51,62 @@ unchanged, except the decisions recorded below.
 - Sensitive host paths: section 11's list is the source of truth; the
   KS-CFG-002 row in section 9.3 is a summary of it.
 
+## Phase 3 run mode (2026-12-04)
+For Phase 3 the whole phase (steps 1 to 10 of section 7 of docs/phase3.md) is
+built in one run: after each step run its checks and the full suite, make one
+commit, update this file, and go straight on. Stop only for the conditions in
+the Phase 3 kickoff (failing start, an unlisted install/dependency/sudo, a design
+conflict, a check failing after two honest fixes, anything irreversible).
+docs/ is never committed (check `git status` before every commit).
+
+## Phase 3 field mapping (step 1 audit; section 8 logical name -> real column)
+| Logical (brief) | Real |
+| --- | --- |
+| detection id | `detections.detection_id` (**uuid**, not bigint; compared as lowercase string) |
+| rule id, score, attack stage | `detections.rule_id`, `detections.score_final`, `detections.stage` (snake_case MITRE slugs) |
+| category runtime / posture | posture = `detections.category = 'config_violation'` (all KS-CFG-*); everything else runtime. Not `stage`: KS-CFG-001..004 use stage `privilege_escalation` |
+| suppressed | `detections.suppressed` |
+| event id / `event_time` | `detections.event_id` -> `events.event_id`; `events.occurred_at` (stored at millisecond precision by normalize()) |
+| pod identity snapshot | `events.pod_uid`, `events.namespace`, `events.pod`, `events.workload_kind`, `events.workload_name`, `events.workload_privileged`, `events.enrichment_status` |
+| container id | `events.container_id` (12 hex, what Falco sends) |
+| pid / parent pid (tree) | `events.raw->'output_fields'->>'proc.vpid'` / `'proc.pvpid'` (container PID namespace); fallback `events.proc_pid` / `proc_ppid` (host view) when vpid is absent |
+| name / parent name | `events.proc_name` / `raw.output_fields['proc.pname']` (both cut to ~15 chars by the kernel) |
+| executable path / command line | `raw.output_fields['proc.exepath']` / `events.proc_cmdline` |
+| ancestors | not read: Falco's `proc.apid[N]` is host-view only (no container-view ancestor pid) |
+
+Falco reference used: falco.org/docs/reference/rules/supported-fields (proc.pid/proc.ppid = host,
+proc.vpid/proc.pvpid = "as seen from its current PID namespace", proc.aname[N]/proc.apid[N] with
+[1] = parent, no avpid, proc.name/pname truncated after 16 characters).
+Ingest accepts any valid ISO time, past included (no change needed for `--at`).
+The watcher reports each configuration violation ONCE per pod UID (emitted_violations); it never
+re-emits an unchanged one.
+
+## Phase 3 decisions
+- (s8, s16 pitfall 1) Detection ids are uuids, so there is no bigint-as-string problem; the one
+  comparator `compareDetections` orders by (event time ms, detection id string), which matches
+  Postgres uuid order. The work queue takes the oldest `detections.created_at` first (then id).
+- (s8, s11) "posture" means category `config_violation`, not stage `posture`.
+- (s11) Posture lookback: the watcher never re-emits, and the pod spec fields the checks read
+  (privileged, host paths, host namespaces, ...) cannot change on a running pod, so a 24 h lookback
+  would silently drop every finding a day after a pod starts. `lookback_seconds: 0` in
+  scoring.yaml means "no limit: any posture detection on the same pod_uid with event time not
+  after the incident's last event". Still event-time based, so rebuilds match live results.
+- (s9) The tree uses container-view pids (proc.vpid/pvpid); events without vpid fall back to the
+  host-view columns. Ancestors are supported by buildTree and tested, but not read from events.
+- (s14) Simulator: `--gap` and `--part bursts|late` added for late-bridge (bursts must be more
+  than the quiet period apart, and the late event is sent last). Phase 3 scenarios send 10 events
+  per second by default; their event times come from `--at`/`--spread`, not from send time.
+  `--pod` may be given twice for two-pods.
+- (s14) Fixture pods: payments (protected), legacy-batch (privileged), old-cache (neither).
+  benign-noise only stays below 25 on an unprotected, unprivileged pod (old-cache): in a
+  protected namespace its KS-RT-006 scores 30 and would open an incident.
+- (s14) No runtime rule uses stage `exfiltration`; outbound connections are
+  `command_and_control` (KS-RT-002/006/007). kill-chain stages: execution, discovery,
+  credential_access, command_and_control.
+- (s15.12) "About the developer" moved from this file to CLAUDE.local.md (git-ignored). It is
+  still in git history (earlier commits); rewriting history is the developer's call.
+- (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
+  separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
+
 ## Progress
-(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). PHASE 2 COMPLETE (tag phase-2-complete): steps 1 to 10 done, drills in docs/failure-drills-phase2.md (local only). Next: Phase 3 brief.
+(Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). PHASE 3 IN PROGRESS: step 1 done. Next: step 2 (migrations, settings, process tree).

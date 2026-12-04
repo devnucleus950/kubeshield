@@ -26,7 +26,8 @@
     "k8s:down": "bash scripts/k8s-down.sh",
     "k8s:watcher-kubeconfig": "bash scripts/watcher-kubeconfig.sh",
     "inspect": "npm run -s start -w @kubeshield/inspect --",
-    "e2e:phase2": "bash scripts/e2e-phase2.sh"
+    "e2e:phase2": "bash scripts/e2e-phase2.sh",
+    "fixtures:gen": "npm run -s fixtures:gen -w @kubeshield/simulator"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

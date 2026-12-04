@@ -14,6 +14,7 @@ coverage/
 
 # Local-only notes and briefs, not pushed
 docs/
+CLAUDE.local.md
 
 # Watcher kubeconfig (holds a live token)
 .kube/

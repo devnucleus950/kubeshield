@@ -1,7 +1,7 @@
 // `npm run sim -- --scenario <name> [options]`
 import { parseArgs } from 'node:util';
 import { createClient } from './client.js';
-import { buildPlan } from './plan.js';
+import { buildPlan, DEFAULT_GAP_MS, DEFAULT_SPREAD_MS } from './plan.js';
 import { seedFrom } from './rng.js';
 import { execute, sendTimes, summarize } from './run.js';
 import type { TargetContainer } from './scenario.js';
@@ -22,8 +22,13 @@ Options:
   --seed <value>        reproducible pod names, IPs and pids
   --namespace <name>    Kubernetes namespace in the events (default production)
   --pod <ns>/<name>     aim at a real pod the k8s watcher knows: its namespace, pod name,
-                        container, image and 12-character container ID (reads DATABASE_URL)
+                        container, image and 12-character container ID (reads DATABASE_URL).
+                        two-pods takes it twice, once per pod
   --container-id <id>   use this 12-hex container ID (overrides the one --pod found)
+  --at <ISO time>       time of the first event (default: now). Past times are fine
+  --spread <seconds>    gap between consecutive events of the Phase 3 scenarios (default ${DEFAULT_SPREAD_MS / 1000})
+  --gap <seconds>       late-bridge: silence between its two bursts (default ${DEFAULT_GAP_MS / 1000})
+  --part <bursts|late>  late-bridge: send only the two bursts, or only the late event
   --dry-run             print the events as JSON instead of sending them
   --help`;
 
@@ -50,7 +55,11 @@ const { values } = (() => {
         rate: { type: 'string' },
         seed: { type: 'string' },
         namespace: { type: 'string' },
-        pod: { type: 'string' },
+        pod: { type: 'string', multiple: true },
+        at: { type: 'string' },
+        spread: { type: 'string' },
+        gap: { type: 'string' },
+        part: { type: 'string' },
         'container-id': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -76,14 +85,30 @@ const seed = seedFrom(values.seed);
 const ingestUrl = values.target ?? `http://127.0.0.1:${process.env.INGEST_PORT ?? '4000'}`;
 const apiKey = values['api-key'] ?? process.env.INGEST_API_KEY;
 
+let start = new Date();
+if (values.at !== undefined) {
+  start = new Date(values.at);
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(values.at) || Number.isNaN(start.getTime())) fail(`--at must be an ISO time, got "${values.at}"`);
+}
+const spreadSeconds = positiveNumber('spread', values.spread);
+const gapSeconds = positiveNumber('gap', values.gap);
+const part = values.part;
+if (part !== undefined && part !== 'bursts' && part !== 'late') fail('--part must be bursts or late');
+if (part !== undefined && scenario.name !== 'late-bridge') fail('--part applies to late-bridge only');
+
 let target: TargetContainer | undefined;
+let targets: TargetContainer[] | undefined;
 let namespace = values.namespace ?? 'production';
 try {
-  if (values.pod) {
-    const found = await lookupPod(process.env.DATABASE_URL, values.pod);
-    if (values.namespace && values.namespace !== found.namespace) fail('--namespace and --pod disagree; leave out --namespace');
-    namespace = found.namespace;
-    target = found;
+  const pods = values.pod ?? [];
+  if (pods.length > 2 || (pods.length === 2 && scenario.name !== 'two-pods')) fail('--pod may be given twice for two-pods only');
+  if (pods.length > 0) {
+    const found = [];
+    for (const ref of pods) found.push(await lookupPod(process.env.DATABASE_URL, ref));
+    if (values.namespace && values.namespace !== found[0]!.namespace) fail('--namespace and --pod disagree; leave out --namespace');
+    namespace = found[0]!.namespace;
+    target = found[0];
+    if (found.length === 2) targets = found;
   }
   if (values['container-id']) target = { ...target, containerId: parseContainerId(values['container-id']) };
 } catch (err) {
@@ -94,7 +119,12 @@ try {
   throw err;
 }
 
-const plan = buildPlan(scenario, { count, seed, namespace, start: new Date(), target });
+const plan = buildPlan(scenario, {
+  count, seed, namespace, start, target, targets,
+  spreadMs: spreadSeconds === undefined ? undefined : Math.round(spreadSeconds * 1000),
+  gapMs: gapSeconds === undefined ? undefined : Math.round(gapSeconds * 1000),
+  part: part as 'bursts' | 'late' | undefined,
+});
 const times = sendTimes(plan, rate);
 
 // ---- dry run: show what would be sent, send nothing ----
@@ -119,7 +149,9 @@ if (values['dry-run']) {
 if (!apiKey) fail('no API key: set INGEST_API_KEY in .env or pass --api-key');
 
 const seconds = ((times.at(-1) ?? 0) / 1000).toFixed(1);
-const aim = target ? ` at ${namespace}/${target.pod ?? '(made-up pod)'} container ${target.containerId}` : '';
+const aim = target
+  ? ` at ${(targets ?? [target]).map((t) => `${t.namespace ?? namespace}/${t.pod ?? '(made-up pod)'} container ${t.containerId}`).join(' and ')}`
+  : '';
 console.log(`scenario ${scenario.name}: ${plan.length} event(s) x ${count} run(s)${aim} -> ${ingestUrl}  (seed ${seed}, ~${seconds}s)`);
 
 const verbose = plan.length <= 50;

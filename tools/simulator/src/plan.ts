@@ -12,7 +12,15 @@ export interface PlanOptions {
   namespace: string;
   start: Date;
   target?: TargetContainer;
+  targets?: TargetContainer[];
+  spreadMs?: number;
+  gapMs?: number;
+  /** late-bridge: send only one part. */
+  part?: 'bursts' | 'late';
 }
+
+export const DEFAULT_SPREAD_MS = 3000;
+export const DEFAULT_GAP_MS = 1_200_000; // 20 min: more than the default 15 min quiet period, less than twice it
 
 const STAGGER_MS = 1000; // runs begin a little apart, like separate incidents
 
@@ -24,9 +32,20 @@ export function buildPlan(scenario: Scenario, opts: PlanOptions): PlanItem[] {
     const stagger = run * STAGGER_MS + (run > 0 ? rng.int(0, 500) : 0);
     // Shift the run's clock too, so `time` inside each event matches when it is sent.
     const start = new Date(opts.start.getTime() + stagger);
-    for (const item of scenario.build({ rng, namespace: opts.namespace, start, target: opts.target })) {
+    const ctx = {
+      rng,
+      namespace: opts.namespace,
+      start,
+      target: opts.target,
+      targets: opts.targets,
+      spreadMs: opts.spreadMs ?? DEFAULT_SPREAD_MS,
+      gapMs: opts.gapMs ?? DEFAULT_GAP_MS,
+    };
+    for (const item of scenario.build(ctx)) {
+      if (opts.part && item.part !== opts.part) continue;
       items.push({ ...item, offsetMs: item.offsetMs + stagger, run });
     }
   }
+  if (scenario.keepOrder) return items;
   return items.sort((a, b) => a.offsetMs - b.offsetMs); // stable: ties keep their order
 }
