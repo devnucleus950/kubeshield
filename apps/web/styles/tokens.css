@@ -1,0 +1,65 @@
+/* Blueprint design tokens (section 8). The ONLY file allowed to hold raw colour values:
+   a unit test fails on a hex code anywhere else in the app's CSS or components.
+   Dark is the default; [data-theme] is set on <html> by the server from the ks_theme
+   cookie. With no cookie, the system preference decides (light only when it says so). */
+:root,
+:root[data-theme='dark'] {
+  --bg: #14213D;
+  --panel: #1A2A4C;
+  --line: #2B3E66;
+  --text: #F2E6CF;
+  --muted: #A9B4C8;
+  --info: #86B6E8;
+  --ok: #9CCB9F;
+  --signal: #FF9B3D;
+  --on-signal: #14213D;
+  --signal-text: #FF9B3D;
+  --signal-soft: rgba(255, 155, 61, 0.10);
+  --grid: rgba(242, 230, 207, 0.06);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #F4EDE0;
+  --panel: #FBF7EF;
+  --line: #DDD0B6;
+  --text: #14213D;
+  --muted: #4A5570;
+  --info: #2F5E99;
+  --ok: #3F7A55;
+  --signal: #FF9B3D;
+  --on-signal: #14213D;
+  --signal-text: #A34B06;
+  --signal-soft: rgba(255, 155, 61, 0.16);
+  --grid: rgba(20, 33, 61, 0.07);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #F4EDE0;
+    --panel: #FBF7EF;
+    --line: #DDD0B6;
+    --text: #14213D;
+    --muted: #4A5570;
+    --info: #2F5E99;
+    --ok: #3F7A55;
+    --signal: #FF9B3D;
+    --on-signal: #14213D;
+    --signal-text: #A34B06;
+    --signal-soft: rgba(255, 155, 61, 0.16);
+    --grid: rgba(20, 33, 61, 0.07);
+    color-scheme: light;
+  }
+}
+
+/* Non-colour tokens */
+:root {
+  --font-display-stack: var(--font-display), system-ui, sans-serif;
+  --font-body-stack: var(--font-body), system-ui, sans-serif;
+  --font-mono-stack: var(--font-mono), ui-monospace, monospace;
+  --grid-size: 48px;
+  --hairline: 1px solid var(--line);
+  --page-pad: 48px;
+  --page-max: 1440px;
+}

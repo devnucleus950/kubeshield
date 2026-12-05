@@ -1,0 +1,32 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.logo:hover {
+  text-decoration: none;
+}
+
+.name {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.mark {
+  flex: none;
+}
+
+.outline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.corner {
+  fill: var(--signal);
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@kubeshield/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The KubeShield web app: landing page, sign-in and the incident screens (Next.js, App Router).",
+  "scripts": {
+    "dev": "node --env-file=../../.env --import tsx server.ts",
+    "build": "next build",
+    "start": "NODE_ENV=production node --env-file=../../.env --import tsx server.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "2.2.2",
+    "@xyflow/react": "13.0.3",
+    "next": "16.5.0",
+    "pg": "^8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "^4.6.7"
+  }
+}

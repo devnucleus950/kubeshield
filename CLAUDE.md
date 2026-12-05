@@ -1,9 +1,10 @@
 # KubeShield
 
-Kubernetes runtime security platform. Building in phases. Phases 1 and 2
-are finished (specs: docs/phase1.md, docs/phase2.md). The current spec is
-docs/phase3.md. Read it before starting work. The briefs are local only and
-never committed. Notes about the developer live in CLAUDE.local.md (git-ignored).
+Kubernetes runtime security platform. Building in phases. Phases 1 to 3
+are finished (specs: docs/phase1.md, docs/phase2.md, docs/phase3.md). The current
+spec is docs/phase4.md (reference screenshots in docs/images/). Read it before
+starting work. The briefs are local only and never committed. Notes about the
+developer live in CLAUDE.local.md (git-ignored).
 
 ## Environment
 Ubuntu Linux, bash, native Docker Engine (no Docker Desktop, no WSL).
@@ -265,5 +266,80 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 - (s6) Tests live next to the code in `src/` (the repo's vitest include pattern), not in a
   separate `test/` folder. Fixtures are in `packages/correlation/fixtures/`.
 
+## Phase 4 decisions (agreed 2026-12-05, before the build; override the brief and screenshots)
+- (s8, s9) Wording: match the screenshots' layout but use the API's own text. Never invent
+  claims the evidence does not support (e.g. "sent that file"). The web app groups timeline
+  entries by second. Graph headlines are simple and count-based.
+- (s9, s10) `GET /v1/incidents` list items gain `previous_incident_id` (for "follows <id>").
+- (s9, s10) The preview panel's selection is in the URL (`?selected=<id>`) and the panel is
+  rendered on the server. `selected` is validated as a UUID.
+- (s9, s11) A `/change-password` page and route are added for the forced change. Changing the
+  password revokes the user's other sessions and writes a user_audit row. While
+  `must_change_password` is set, every /app/* route redirects to /change-password.
+- (s9) Headers: follow each screenshot's layout, and add sign-out to all of them.
+- (s9) Landing: the second hero button is "Sign in"; "How it works" is an anchor link in the nav.
+- (s9, s12.14) The landing nav keeps the "GitHub" link, pointing to
+  https://github.com/devnucleus950/kubeshield. The developer approved this as the one
+  exception to "no personal details in committed files".
+- (s9) The landing footer is updated so it no longer says the dashboard is "next".
+- Preflight must check: Next.js build with the repo's TypeScript 7; Playwright on this Ubuntu
+  release (and any sudo it needs); whether current Next.js uses proxy.ts instead of
+  middleware.ts; whether a client IP that cannot be spoofed is available for the per-IP limit.
+
+## Phase 4 commands
+- `npm run web` (dev, Turbopack), `npm run web:build`, `npm run web:start` (production; needs a build).
+  The app serves http://127.0.0.1:3000. `npm run dev` also starts it when API_READ_KEY is set.
+
+## Phase 4 settings (in .env.example, validated with zod in apps/web/lib/env-schema.ts)
+| Setting | Default | Used by |
+| --- | --- | --- |
+| WEB_HOST / WEB_PORT | 127.0.0.1 / 3000 | web (server.ts binds here, fails if taken) |
+| WEB_ORIGIN | http://127.0.0.1:3000 | web (Origin check on every POST/PATCH/DELETE) |
+
+## Phase 4 pitfalls (found while building)
+- `pkill -f`/`pgrep -f` with a pattern that also appears in the running shell's own command line
+  kills that shell (exit 144). Stop a server by its port instead (`ss -ltnpH "sport = :3000"`).
+- In dev mode Next.js 16 refuses a second dev server for the same folder ("You can access the
+  existing server at ..."), before our port check runs. Test the port-in-use message in production.
+
+## Phase 4 preflight outcome (approved 2026-12-05)
+- Root dev deps (installed by the developer, exact): @playwright/test 1.65.2, @testing-library/react
+  16.3.3, @testing-library/dom 10.4.2, jsdom 31.0.1, @types/react 19.3.3, @types/react-dom 19.3.0.
+  Chromium via `npx playwright install chromium`; no sudo needed.
+- apps/web (exact): next 16.5.0, react 19.3.1, react-dom 19.3.1, @xyflow/react 13.0.3,
+  @node-rs/argon2 2.2.2, server-only 0.0.1; tools/users: @node-rs/argon2 2.2.2.
+  @vitejs/plugin-react NOT installed: vitest compiles JSX without it.
+- TypeScript 7 stays (Next.js 16 uses the project-local tsc in `next build`).
+- proxy.ts (export `proxy`) replaces middleware.ts; in Next.js 16 it runs on the Node.js runtime.
+- Sign-in limit per IP: ONE global cap of 20 attempts per window across all emails (no trustworthy
+  client IP without a reverse proxy; every local user is 127.0.0.1). login_attempts.ip stores the
+  socket peer address. README notes that a public deployment needs a trusted proxy.
+- next/font fetches the fonts from Google at build time (needs internet) and serves them from the
+  app. Per-request CSP nonces make every page dynamic. Turbopack stays (dev and build).
+
+## Phase 4 decisions (made during the build)
+- (s6, s12.10) apps/web also depends on `zod` and `pg` at the repo's existing ranges (section 4
+  names both; nothing new was downloaded). The web app imports no other workspace package: Next.js
+  would have to transpile their NodeNext-style `.js` imports. It has its own small zod schemas.
+- (s6, s11) A custom server (apps/web/server.ts, the documented Next.js custom-server API) runs the
+  app: it binds WEB_HOST:WEB_PORT, exits 1 with a clear message if the port is taken or a setting is
+  bad, and OVERWRITES the private request header `x-ks-peer` with the TCP peer address (route
+  handlers get no socket in Next.js; X-Forwarded-For is client-controlled). `npm run web` (dev),
+  `web:build`, `web:start` (production). `npm run dev` starts it too (no tsx watch: Next has HMR).
+- (s8) No cookie: <html> gets no data-theme and tokens.css applies light only under
+  `prefers-color-scheme: light`, else dark. No script runs before paint. The sun/moon icons switch
+  by CSS; the aria-label is corrected on mount when the cookie was absent.
+- (s8) ks_theme cookie: Path=/, Max-Age 1 year, SameSite=Lax, HttpOnly (the page never reads it;
+  it reads <html data-theme>), Secure only when WEB_ORIGIN is https. POST /api/theme checks Origin.
+- (s9) Headers: the signed-in header has two layouts (nav for the list and users pages, breadcrumb
+  for story and graph). "soon" nav items are muted, not focusable, with a small "soon" tag (the
+  brief asks for it; the screenshot shows only muted text). Admins also see a "users" nav link.
+- (s8 rule 8) The "lint check" is a vitest test (apps/web/tests/unit/design-lint.test.ts): no raw hex
+  outside styles/tokens.css, every token in both themes, border-radius only on the live dot.
+- (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
+  `server-only` aliased to an empty stub in vitest only). Component tests use
+  `// @vitest-environment jsdom` per file.
+
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
+Phase 4 IN PROGRESS: step 1 done (scaffold, tokens, fonts, shells, theme toggle). Next: step 2.

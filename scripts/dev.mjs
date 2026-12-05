@@ -1,5 +1,5 @@
-// `npm run dev`: runs the ingest API, the worker, the k8s watcher and (Phase 3) the
-// correlator and the read API together,
+// `npm run dev`: runs the ingest API, the worker, the k8s watcher, (Phase 3) the
+// correlator and the read API, and (Phase 4) the web app together,
 // each under `tsx watch` so they restart when you edit code. Ctrl+C stops all
 // of them cleanly. With no watcher kubeconfig (no cluster yet) the watcher is
 // skipped with a warning, and the other two run as before.
@@ -43,8 +43,17 @@ if (process.env.API_DATABASE_URL && process.env.API_READ_KEY) {
   console.warn('[dev] read API skipped: API_DATABASE_URL or API_READ_KEY is not set. Run npm run env:init, then npm run db:migrate.');
 }
 
-const children = services.map(({ name, entry }) => {
-  const child = spawn(process.execPath, [tsxCli, 'watch', '--env-file=.env', entry], { stdio: 'inherit' });
+// Phase 4: the web app (Next.js has its own hot reload, so it runs without tsx watch).
+// It needs the read API's key and its own database role (npm run env:init, then db:migrate).
+if (process.env.API_READ_KEY) {
+  services.push({ name: 'web', entry: 'apps/web/server.ts', watch: false });
+} else {
+  console.warn('[dev] web app skipped: API_READ_KEY is not set. Run npm run env:init, then npm run db:migrate.');
+}
+
+const children = services.map(({ name, entry, watch = true }) => {
+  const args = watch ? [tsxCli, 'watch', '--env-file=.env', entry] : ['--env-file=.env', '--import', 'tsx', entry];
+  const child = spawn(process.execPath, args, { stdio: 'inherit' });
   child.on('exit', (code, signal) => {
     console.error(`[dev] ${name} exited (${signal ?? code})`);
     // If one service dies, stop the other so you notice instead of half-running.

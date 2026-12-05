@@ -18,3 +18,9 @@ CLAUDE.local.md
 
 # Watcher kubeconfig (holds a live token)
 .kube/
+
+# Next.js generated type file
+apps/web/next-env.d.ts
+# Playwright output
+test-results/
+playwright-report/

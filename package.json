@@ -10,7 +10,8 @@
   "workspaces": [
     "packages/*",
     "services/*",
-    "tools/*"
+    "tools/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "tsc -b",
@@ -30,13 +31,22 @@
     "e2e:phase3": "bash scripts/e2e-phase3.sh",
     "fixtures:gen": "npm run -s fixtures:gen -w @kubeshield/simulator",
     "correlate:rebuild": "npm run -s start -w @kubeshield/correlate-rebuild --",
-    "api": "npm run -s start -w @kubeshield/api"
+    "api": "npm run -s start -w @kubeshield/api",
+    "web": "npm run -s dev -w @kubeshield/web",
+    "web:build": "npm run -s build -w @kubeshield/web",
+    "web:start": "npm run -s start -w @kubeshield/web"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@types/supertest": "^7.2.1",
+    "jsdom": "31.0.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
