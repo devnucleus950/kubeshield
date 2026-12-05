@@ -481,10 +481,33 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 - (s9) Unknown or malformed id: notFound() and a calm root app/not-found.tsx (also used by the admin
   page for non-admins: it never says which). Merged id: a page linking to merged_into. API down: the
   calm load error. Graph links use prefetch={false} (the graph page arrives in step 8).
+- (s9, s14) Process graph: lib/graph/layout.ts computes the layout ON THE SERVER once per request
+  (columns by depth, leaves stacked, parents centred on their children, iterative); the client
+  component (components/graph/GraphView.tsx) only draws it with stable memoised arrays. Nodes cannot be
+  dragged or selected by React Flow; each node is a <button> (nodesFocusable/edgesFocusable false,
+  disableKeyboardA11y), so Tab walks the tree in order and Enter selects (checked in Chromium). A
+  keyboard focus pans the node into view. Edges are `step` (square corners), muted or signal-text.
+- (s12) React Flow positions everything with inline styles, so the canvas is drawn only after mount
+  (the server sends a placeholder and the selected-process panel); a test checks the server HTML has
+  no style attributes. The timeline to scale is SVG with percentage geometry (nested <svg> per marker).
+- (s9) Graph kinds: inferred stub dashed and muted; plain outlined in --muted; danger (a detection at
+  credential access or later) bordered in --signal-text; the node behind the highest-scoring detection
+  (ties: earlier in tree order) filled --signal with the hard offset shadow (6px, --text) and selected
+  on load. The panel shows command, pid (+ generation), parent, first seen, each rule with its name
+  (from the explanation timeline), stages and score ("· highest in incident" for that node). The
+  reference's extra sentence ("sent this file to ... later") is not shown: the API has no such claim.
+- (s9) Graph headline (count-based): "One <name of the process with most children>. <N> children.
+  <M> at credential access or later." (or "<N> processes."). The canvas heading names the container
+  id; the legend says "credential access or later".
+- (s9) Text fallback: more than 150 processes, a tree the API marked truncated, or ?view=text (the
+  "show as text" link) render the text tree; the first two with a notice. Timeline to scale: one tick
+  per second up to 120 ticks, coarser steps (5, 10, 30, 60 s ...) beyond; labels every 5 ticks; marker
+  labels are the command lines of the second (cut to 22) with ×N, alternating rows when close.
+- (s9) lib/incident-page.ts loadIncident(): shared 404 / merged / load-error handling for story and graph.
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list; incident story). Next: step 8.
+Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list; incident story; process graph). Next: step 9.

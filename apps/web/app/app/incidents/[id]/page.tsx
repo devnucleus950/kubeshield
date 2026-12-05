@@ -4,14 +4,13 @@
 // link to the incident it was merged into.
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { AppHeader } from '../../../../components/AppHeader';
 import { LoadError } from '../../../../components/LoadError';
 import { ScoreRuler } from '../../../../components/story/ScoreRuler';
 import { StoryTimeline } from '../../../../components/story/StoryTimeline';
 import { TextTree } from '../../../../components/story/TextTree';
-import { api, ApiError } from '../../../../lib/api-client';
 import { requirePageSession } from '../../../../lib/auth/guard';
+import { loadIncident } from '../../../../lib/incident-page';
 import { capitalise, shortId } from '../../../../lib/format';
 import { UUID_RE, type Incident } from '../../../../lib/schemas';
 import { riskFacts, storyTimeline, timeWindow } from '../../../../lib/story';
@@ -26,22 +25,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function IncidentStoryPage({ params }: { params: Params }) {
   await requirePageSession();
-  const { id: raw } = await params;
-  if (!UUID_RE.test(raw)) notFound();
-  const id = raw.toLowerCase();
-
-  let incident: Incident | null = null;
-  let mergedInto: string | null = null;
-  let failure: ApiError | null = null;
-  try {
-    const d = await api().incident(id);
-    if ('merged_into' in d) mergedInto = d.merged_into;
-    else incident = d;
-  } catch (err) {
-    if (!(err instanceof ApiError)) throw err;
-    if (err.kind === 'not_found') notFound();
-    failure = err;
-  }
+  const loaded = await loadIncident((await params).id);
+  const id = loaded.kind === 'ok' ? loaded.incident.id : loaded.id;
+  const incident: Incident | null = loaded.kind === 'ok' ? loaded.incident : null;
+  const mergedInto = loaded.kind === 'merged' ? loaded.into : null;
+  const failureId = loaded.kind === 'error' ? loaded.requestId : undefined;
 
   const crumbs = [{ label: 'incidents', href: '/app/incidents' }, { label: shortId(id) }];
 
@@ -67,7 +55,7 @@ export default async function IncidentStoryPage({ params }: { params: Params }) 
       <>
         <AppHeader variant="crumbs" crumbs={crumbs} />
         <main id="main" className={styles.page}>
-          <LoadError requestId={failure?.requestId} />
+          <LoadError requestId={failureId} />
         </main>
       </>
     );

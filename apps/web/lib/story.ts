@@ -20,9 +20,9 @@ export function timeWindow(firstIso: string, lastIso: string): string {
 }
 
 /** "15 s", "4 min 5 s", "2 h 3 min" (whole seconds between two ISO times). */
-export function duration(firstIso: string, lastIso: string): string {
+export function duration(firstIso: string, lastIso: string, long = false): string {
   const s = Math.max(0, Math.round((Date.parse(lastIso) - Date.parse(firstIso)) / 1000));
-  if (s < 60) return `${s} s`;
+  if (s < 60) return long ? `${s} ${s === 1 ? 'second' : 'seconds'}` : `${s} s`;
   if (s < 3600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
   const m = Math.floor((s % 3600) / 60);
   return m ? `${Math.floor(s / 3600)} h ${m} min` : `${Math.floor(s / 3600)} h`;

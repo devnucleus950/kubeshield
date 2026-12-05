@@ -53,6 +53,7 @@ const PAGES: PageCase[] = [
   { name: 'signed-in layout', path: '/app/incidents', load: () => import('../../app/app/layout'), props: { children: null }, min: 'viewer' },
   { name: 'incidents', path: '/app/incidents', load: () => import('../../app/app/incidents/page'), props: { searchParams: Promise.resolve({}) }, min: 'viewer' },
   { name: 'incident story', path: `/app/incidents/${KILL_CHAIN}`, load: () => import('../../app/app/incidents/[id]/page'), props: { params: Promise.resolve({ id: KILL_CHAIN }) }, min: 'viewer' },
+  { name: 'process graph', path: `/app/incidents/${KILL_CHAIN}/graph`, load: () => import('../../app/app/incidents/[id]/graph/page'), props: { params: Promise.resolve({ id: KILL_CHAIN }), searchParams: Promise.resolve({}) }, min: 'viewer' },
   { name: 'users (admin)', path: '/app/admin/users', load: () => import('../../app/app/admin/users/page'), min: 'admin' },
 ];
 
