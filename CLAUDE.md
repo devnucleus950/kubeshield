@@ -295,6 +295,7 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 | --- | --- | --- |
 | WEB_HOST / WEB_PORT | 127.0.0.1 / 3000 | web (server.ts binds here, fails if taken) |
 | WEB_ORIGIN | http://127.0.0.1:3000 | web (Origin check on every POST/PATCH/DELETE) |
+| WEB_API_URL | http://127.0.0.1:4100 | web server only (lib/api-client.ts); API_READ_KEY from Phase 3 |
 
 ## Phase 4 pitfalls (found while building)
 - `pkill -f`/`pgrep -f` with a pattern that also appears in the running shell's own command line
@@ -336,10 +337,22 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   brief asks for it; the screenshot shows only muted text). Admins also see a "users" nav link.
 - (s8 rule 8) The "lint check" is a vitest test (apps/web/tests/unit/design-lint.test.ts): no raw hex
   outside styles/tokens.css, every token in both themes, border-radius only on the live dot.
+- (s10) `GET /v1/stats`: open_incidents (status open), critical_incidents (band critical, open or
+  closed), pods_involved (distinct pod_uid), detections_grouped (sum of linked detection_count; dropped
+  ones are not counted), incidents_total; merged incidents left out of all; as_of is the database's
+  now(). No query parameters (400). Tested as deltas over a known fixture (the test DB is shared).
+- (s10) API client (lib/api-client.ts): error kinds not_found / config (401: logged loudly as a
+  configuration error) / unavailable (network, timeout, 5xx) / invalid (zod failure, non-JSON, 400).
+  Each call sends its own x-request-id (the API reuses it), so web and API log lines match. Paths in
+  logs never include the query. An id that is not a UUID never reaches the API (not_found).
+- (s10) Response schemas (lib/schemas.ts) use zod's strip mode: unknown fields are dropped before
+  rendering, so only known fields can reach the browser; missing or wrong fields fail as `invalid`.
+- (s13) Web tests may import other workspaces' source by relative path (tests only, never app code);
+  apps/web/tests/unit/api-client.int.test.ts runs the real read API over HTTP against the test DB.
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: step 1 done (scaffold, tokens, fonts, shells, theme toggle). Next: step 2.
+Phase 4 IN PROGRESS: steps 1-2 done (scaffold and theme; /v1/stats and the API client). Next: step 3.

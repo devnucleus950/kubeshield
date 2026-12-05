@@ -42,6 +42,7 @@ export interface ListRow {
   detection_count: number;
   first_event_time: Date;
   last_event_time: Date;
+  previous_incident_id: string | null;
 }
 
 export function listItem(r: ListRow) {
@@ -58,6 +59,29 @@ export function listItem(r: ListRow) {
     detection_count: r.detection_count,
     first_event_time: r.first_event_time.toISOString(),
     last_event_time: r.last_event_time.toISOString(),
+    previous_incident_id: r.previous_incident_id,
+  };
+}
+
+// ------------------------------------------------------------------- stats --
+
+export interface StatsRow {
+  open_incidents: number;
+  critical_incidents: number;
+  pods_involved: number;
+  detections_grouped: number;
+  incidents_total: number;
+  as_of: Date;
+}
+
+export function statsBody(r: StatsRow) {
+  return {
+    open_incidents: r.open_incidents,
+    critical_incidents: r.critical_incidents,
+    pods_involved: r.pods_involved,
+    detections_grouped: r.detections_grouped,
+    incidents_total: r.incidents_total,
+    as_of: r.as_of.toISOString(),
   };
 }
 

@@ -172,7 +172,7 @@ describe('GET /v1/incidents', () => {
     expect(r.body.items.map((i: { id: string }) => i.id)).toEqual([...ids, hostileId]);
     expect(r.body.items.some((i: { id: string }) => i.id === mergedId)).toBe(false);
     expect(Object.keys(r.body.items[0]).sort()).toEqual(
-      ['detection_count', 'first_event_time', 'id', 'last_event_time', 'namespace', 'pod', 'risk_band', 'risk_score', 'stages', 'status', 'summary', 'title'],
+      ['detection_count', 'first_event_time', 'id', 'last_event_time', 'namespace', 'pod', 'previous_incident_id', 'risk_band', 'risk_score', 'stages', 'status', 'summary', 'title'],
     );
     expect(r.body.next_before).toBeNull();
     expect(r.body.limit).toBe(50);
@@ -290,7 +290,7 @@ describe('errors', () => {
     };
     const broken = createApp({ pool: failing, maxLimit: 200, apiKey: KEY, logger });
     logs = [];
-    for (const path of ['/v1/incidents', `/v1/incidents/${realId}`]) {
+    for (const path of ['/v1/incidents', `/v1/incidents/${realId}`, '/v1/stats']) {
       const r = await request(broken).get(path).set('x-api-key', KEY);
       expect(r.status).toBe(500);
       const rid = r.headers['x-request-id']!;

@@ -1,4 +1,4 @@
-// GET /healthz, GET /v1/incidents, GET /v1/incidents/:id. Every query parameter
+// GET /healthz, GET /v1/incidents, GET /v1/incidents/:id, GET /v1/stats. Every query parameter
 // goes through a strict zod schema (unknown or repeated parameters are 400), and
 // every SQL statement is parameterised. The pool connects as ks_api (SELECT only).
 import { Router, type Request } from 'express';
@@ -16,6 +16,8 @@ import {
   type FactorRow,
   type ListRow,
   type ProcessRow,
+  type StatsRow,
+  statsBody,
 } from './serialize.js';
 
 export interface RouteDeps {
@@ -104,7 +106,7 @@ export function incidentsRouter(deps: RouteDeps): Router {
 
     const { rows } = await deps.pool.query<ListRow>(
       `SELECT id, status, risk_score, risk_band, title, summary, namespace, pod_name, stages, detection_count,
-              first_event_time, last_event_time
+              first_event_time, last_event_time, previous_incident_id
          FROM incidents
         WHERE ${where.join(' AND ')}
         ORDER BY last_event_time DESC, id DESC
@@ -118,6 +120,23 @@ export function incidentsRouter(deps: RouteDeps): Router {
       limit,
       next_before: rows.length > limit && last ? encodeCursor(last.last_event_time, last.id) : null,
     });
+  });
+
+  // The four tiles of the web app's incidents page, plus the total. Merged incidents
+  // (pointers to the incident they were merged into) are left out of every count.
+  r.get('/v1/stats', async (req, res) => {
+    if (Object.keys(req.query as object).length > 0) throw new HttpError(400, 'bad_request', 'this endpoint takes no query parameters');
+    const { rows } = await deps.pool.query<StatsRow>(
+      `SELECT count(*) FILTER (WHERE status = 'open')::int    AS open_incidents,
+              count(*) FILTER (WHERE risk_band = 'critical')::int AS critical_incidents,
+              count(DISTINCT pod_uid)::int                    AS pods_involved,
+              coalesce(sum(detection_count), 0)::int          AS detections_grouped,
+              count(*)::int                                   AS incidents_total,
+              now()                                           AS as_of
+         FROM incidents
+        WHERE merged_into IS NULL`,
+    );
+    res.json(statsBody(rows[0]!));
   });
 
   r.get('/v1/incidents/:id', async (req: Request<{ id: string }>, res) => {
