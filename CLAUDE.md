@@ -308,7 +308,9 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 
 ## Phase 4 pitfalls (found while building)
 - Chain `npm run web:build && ... && git commit`: a `;` after the build once let a step commit while
-  the build had failed on a test file's types (fixed by amending that local commit).
+  the build had failed on a test file's types (fixed by amending that local commit). Piping the build
+  into `grep` hides its exit code the same way (step 6 was amended for that): send the output to a
+  file and test the build's own status.
 - The reference screenshots are @2x (2560 px wide = 1280 CSS px): measure in CSS px (stage squares
   are 14 px = 25 image px). Sizing from displayed image pixels doubles everything.
 - `next/link` prefetches its targets: a link to a page that does not exist yet shows as a 404 in the
@@ -454,10 +456,35 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 - (s9) Risk block: signal fill only for band critical; other bands outlined in --text.
 - (s9) Extra "open" tag (signal-text outline) after the meta line of an open incident; the screenshot
   has none open.
+- (s9) Story page: the h1 is the explanation headline, capitalised (as in the reference); the meta row
+  shows pod, workload ("deploy" for a Deployment), the compact time window ("08:27:36 → :51 UTC") and
+  "follows <id>" linking to previous_incident_id. Big risk block: "Risk score", the score and
+  "N detections · N stages · duration" (+ "N dropped" when the cap dropped some); signal fill only for
+  band critical. The incident line is signal text only for critical.
+- (s9) Score ruler (lib/ruler.ts, SVG with percentage geometry: no inline styles for the CSP): scale
+  is max(raw, 100); segments are the adding factor lines in the API's order (base filled, others
+  outlined, word only when the segment is at least 12 % wide); over 100 a dashed cap line at 100 and
+  hatching beyond it. The words under the bar are the API's own factor labels (the reference's
+  rewordings are not used). Tested on every Phase 3 scenario with the real scoring code: kill-chain
+  raw 120 -> 100 (cap at 83.3 %), two-pods 100/100, pid-reuse 96, late-bridge bursts 63 and 88 and
+  merged 100, benign-noise none.
+- (s9) Story timeline: grouped by second; the mono line is time · stages · rule ids (with ×N); bold
+  words are the rule names; the plain sentences are the API facts; the mono command lines are those of
+  the processes behind the detections each entry stands for (an entry with ×N takes its rule's next N
+  detections in time order, so a folded repeat can show a later process, e.g. nc under 08:27:48).
+- (s9) "03 / In one paragraph" shows the whole API summary (the reference shows a shorter sentence
+  that the API does not produce). why_it_matters is not shown (not in the section 9 list).
+- (s9) Text tree (lib/story.ts treeRows): iterative, each node once, at most 500 rows, "container <id>"
+  headings when there are several; label = cmdline (cut to 90) else name; stubs "[name] pid N
+  (inferred)"; rule ids per process each once, sorted, with ×N; danger = any detection at credential
+  access or later. Box characters are aria-hidden; screen readers hear "level N".
+- (s9) Unknown or malformed id: notFound() and a calm root app/not-found.tsx (also used by the admin
+  page for non-admins: it never says which). Merged id: a page linking to merged_into. API down: the
+  calm load error. Graph links use prefetch={false} (the graph page arrives in step 8).
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list). Next: step 7.
+Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list; incident story). Next: step 8.
