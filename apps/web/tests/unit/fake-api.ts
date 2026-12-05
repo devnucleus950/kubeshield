@@ -1,10 +1,12 @@
 // A stand-in for the read API client in page and component tests, serving fixtures taken
 // from the real API (the simulated kill-chain incidents of the dev database).
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ApiError, type ApiClient, type ListQuery } from '../../lib/api-client';
 import { incidentSchema, listSchema, statsSchema, type Incident, type IncidentList, type Stats } from '../../lib/schemas';
 
-const load = (name: string): unknown => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'));
+// vitest runs from the repository root; import.meta.url is not a file URL under jsdom.
+const load = (name: string): unknown => JSON.parse(readFileSync(path.resolve(process.cwd(), 'apps/web/tests/fixtures', `${name}.json`), 'utf8'));
 
 export const fixtures = {
   stats: statsSchema.parse(load('stats')) as Stats,

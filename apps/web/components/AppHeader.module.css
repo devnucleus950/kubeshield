@@ -1,9 +1,9 @@
 .header {
   display: flex;
   align-items: center;
-  gap: 48px;
-  min-height: 80px;
-  padding: 12px 36px;
+  gap: 32px;
+  min-height: 64px;
+  padding: 0 24px;
   border-bottom: var(--hairline);
   background: var(--bg);
 }
@@ -11,15 +11,15 @@
 .nav {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
   font-family: var(--font-mono-stack);
-  font-size: 17px;
+  font-size: 13px;
 }
 
 .link {
   color: var(--muted);
-  padding: 6px 0;
-  border-bottom: 3px solid transparent;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
 }
 
 .link:hover {
@@ -42,7 +42,7 @@
 }
 
 .soonTag {
-  font-size: 10px;
+  font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   border: var(--hairline);
@@ -55,7 +55,7 @@
   margin: 0;
   padding: 0;
   font-family: var(--font-mono-stack);
-  font-size: 16px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -77,5 +77,5 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }

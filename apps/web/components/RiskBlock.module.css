@@ -1,0 +1,40 @@
+.block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  flex: none;
+}
+
+.row {
+  width: 48px;
+  height: 36px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.compact {
+  height: 36px;
+  padding: 0 12px;
+  font-family: var(--font-mono-stack);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.word {
+  font-weight: 500;
+}
+
+.critical {
+  background: var(--signal);
+  color: var(--on-signal);
+  border: 1px solid var(--signal);
+}
+
+.plain {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--text);
+}

@@ -1,0 +1,23 @@
+.box {
+  border: 1px dashed var(--line);
+  background: var(--panel);
+  padding: 28px 32px;
+}
+
+.title {
+  font-family: var(--font-display-stack);
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.text {
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.id {
+  margin-top: 10px;
+  font-family: var(--font-mono-stack);
+  font-size: 12px;
+  color: var(--muted);
+}

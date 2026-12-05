@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import styles from './Logo.module.css';
 
-export function LogoMark({ size = 24 }: { size?: number }) {
+export function LogoMark({ size = 20 }: { size?: number }) {
   return (
     <svg className={styles.mark} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <rect className={styles.outline} x="1" y="1" width="19" height="19" />

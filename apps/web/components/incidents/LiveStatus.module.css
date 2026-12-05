@@ -1,0 +1,23 @@
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono-stack);
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sep {
+  color: var(--muted);
+}
+
+.note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.live[data-ok='false'] .note {
+  color: var(--signal-text);
+}

@@ -303,9 +303,20 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 | SESSION_TTL_HOURS / SESSION_IDLE_MINUTES | 12 / 120 | web (absolute and idle session expiry) |
 | LOGIN_MAX_FAILURES / LOGIN_WINDOW_MINUTES | 5 / 15 | web (per-email lockout; window = lockout length) |
 | LOGIN_GLOBAL_MAX_FAILURES | 20 | web (one cap over all emails: the per-IP stand-in) |
+| INCIDENTS_POLL_SECONDS | 10 | web (incidents page poller; backs off to 5 min on errors) |
 | WEB_API_URL | http://127.0.0.1:4100 | web server only (lib/api-client.ts); API_READ_KEY from Phase 3 |
 
 ## Phase 4 pitfalls (found while building)
+- Chain `npm run web:build && ... && git commit`: a `;` after the build once let a step commit while
+  the build had failed on a test file's types (fixed by amending that local commit).
+- The reference screenshots are @2x (2560 px wide = 1280 CSS px): measure in CSS px (stage squares
+  are 14 px = 25 image px). Sizing from displayed image pixels doubles everything.
+- `next/link` prefetches its targets: a link to a page that does not exist yet shows as a 404 in the
+  browser console (the incidents list before the story page existed).
+- Async server components (e.g. the header's ServerThemeToggle) cannot be rendered by testing-library
+  in jsdom: page tests inspect the returned element tree; components are rendered on their own.
+- Under the jsdom test environment import.meta.url is not a file:// URL: load fixtures from
+  process.cwd() (vitest runs at the repository root).
 - `pkill -f`/`pgrep -f` with a pattern that also appears in the running shell's own command line
   kills that shell (exit 144). Stop a server by its port instead (`ss -ltnpH "sport = :3000"`).
 - In dev mode Next.js 16 refuses a second dev server for the same folder ("You can access the
@@ -420,10 +431,33 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   signed out, viewer, analyst, admin and "password change pending" (next/headers and
   next/navigation faked; lib/api-client faked with fixtures from the real API in tests/fixtures/).
   Each later page step adds its page to the PAGES list.
+- (s9, s10) Incidents list: server-rendered from /v1/stats and /v1/incidents (limit 50, "showing the 50
+  most recent" when there are more). Filters in the URL: ?status=open|closed, ?min_score=50; page URLs
+  ignore unknown values (= all), /api/incidents is strict (400). ?selected=<uuid> (validated, case-
+  insensitive) picks the preview; none or unknown = the first row. Each row is one stretched link.
+- (s10) /api/incidents returns the list fields the table shows (no title or summary), the four tiles
+  and a `signature` (lib/list-query.ts). The poller (client) compares it with the page's own and calls
+  router.refresh() on a change, so the server re-renders table, tiles, headline and preview. API
+  errors are one 503 "Could not load this right now". Hidden tab: no requests; visible again: polls at
+  once. Errors: 20 s, 40 s, ... up to 5 min, then back to the interval after a success. A 401 from the
+  route sends the browser to /login?next=.
+- (s9) Live status in the header: "● live · <role> · updated Ns ago" (paused while hidden; on error the
+  dot turns tangerine: "offline · could not update · retrying"). Fed by a window event from the poller.
+- (s9) Preview mini timeline: the explanation timeline grouped by second (5 lines), each line the
+  API's rule names (with ×N) joined by " · ", cut with an ellipsis; lines with a credential-access or
+  later stage in --signal-text. The screenshot's short phrases ("kubectl → API") are not in the API,
+  so they are not used (decision of 2026-12-05). Breakdown words: "80 base", "+24 stages",
+  "+10 forward", "+6 repeats", "+N posture", "-20 capped" (from factor keys and points).
+- (s9) "Danger" stages (tangerine): credential_access, command_and_control, and lateral_movement,
+  collection, exfiltration, impact if they ever appear. Execution, discovery, persistence, privilege
+  escalation and defense evasion are not. Critical-on-file tile is --signal-text when above 0.
+- (s9) Risk block: signal fill only for band critical; other bands outlined in --text.
+- (s9) Extra "open" tag (signal-text outline) after the meta line of an open incident; the screenshot
+  has none open.
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page). Next: step 6.
+Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list). Next: step 7.
