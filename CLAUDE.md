@@ -504,10 +504,20 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   per second up to 120 ticks, coarser steps (5, 10, 30, 60 s ...) beyond; labels every 5 ticks; marker
   labels are the command lines of the second (cut to 22) with ×N, alternating rows when close.
 - (s9) lib/incident-page.ts loadIncident(): shared 404 / merged / load-error handling for story and graph.
+- (s9) Landing: the demo is static data in lib/landing-demo.ts, generated from the kill-chain API fixture
+  (a test keeps detections, score, stages, factor lines, headline, summary and what-to-check equal to
+  it). The Events step lists the incident's processes, the file read and the two connections (from the
+  facts); the hero's scattered tags are those commands, not the reference's phrases ("kubectl → API").
+  The landing page imports no API, database or session code (static scan test) and made no request to
+  /api or :4100 in Chromium. Tabs are a WAI-ARIA tablist (arrows, Home, End; roving tabindex).
+- (s8) Landing follows the reference's colours: section markers and the "Explain" cell label in
+  --signal-text and "Next step" in signal fill, like the main call to action.
+- (s9) Footer: "An open learning project. Watch, judge, connect and explain are built, with this
+  dashboard to read them; safe responses are next."
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list; incident story; process graph). Next: step 9.
+Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list; incident story; process graph; landing page). Next: step 10.
