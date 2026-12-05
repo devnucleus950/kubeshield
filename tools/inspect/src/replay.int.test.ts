@@ -32,11 +32,12 @@ async function storeEvent(fields: Record<string, unknown>): Promise<string> {
     enrichment_status: 'enriched', ...fields,
   };
   await pool.query(
-    `INSERT INTO events (event_id, occurred_at, rule, priority, priority_rank, output, raw, namespace, pod, proc_name,
+    `INSERT INTO events (event_id, occurred_at, received_at, rule, priority, priority_rank, output, raw, namespace, pod, proc_name,
                          file_path, origin, workload_kind, workload_name, enrichment_status, workload_privileged)
-     VALUES ($1, now(), $2, $3, $4, $5, '{}', $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+     VALUES ($1, now(), $15, $2, $3, $4, $5, '{}', $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
     [id, event.rule, event.priority, event.priority_rank, event.output, event.namespace, event.pod, event.proc_name ?? null,
-      event.file_path ?? null, event.origin, event.workload_kind, event.workload_name, event.enrichment_status, event.workload_privileged ?? null],
+      event.file_path ?? null, event.origin, event.workload_kind, event.workload_name, event.enrichment_status, event.workload_privileged ?? null,
+      new Date(since.getTime() + ids.length)], // one millisecond apart: replay pages in (received_at, event_id) order
   );
   // Detections as the worker would have stored them with today's rules.
   for (const d of evaluate(rules(), event as never, { now: new Date(), protectedNamespaces: PROTECTED })) {
@@ -58,7 +59,12 @@ const snapshot = async (table: 'events' | 'detections') =>
 
 beforeAll(async () => {
   pool = new pg.Pool({ connectionString: url, max: 2 });
-  since = new Date(Date.now() - 1000);
+  // Replay scans every event received at or after `since`. Other test files share this
+  // database and may leave recent events behind for a moment, so this file's events are
+  // stamped with a reception time far in the future that no other test uses, and the
+  // scan starts there. Leftovers from an interrupted earlier run are removed first.
+  since = new Date('2100-01-01T00:00:00.000Z');
+  await pool.query('DELETE FROM events WHERE received_at >= $1', [since]);
   await storeEvent({ proc_name: 'cat', file_path: '/etc/shadow' }); // KS-RT-004, 70 + 10 protected = 80
   await storeEvent({ rule: 'Terminal shell in container', priority: 'Notice', priority_rank: 5, proc_name: 'bash' }); // KS-RT-001
 });
