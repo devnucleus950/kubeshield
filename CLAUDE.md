@@ -407,10 +407,23 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   scenario at its own far-future instant, so windows never overlap with rows other tests left.
 - (s13) Local manual checks run the web app with WEB_DATABASE_URL pointing at kubeshield_test (users
   live there) while the read API reads the dev database: no throwaway accounts in the dev database.
+- (s9, s11) Users page and /api/admin/users: viewer/analyst get 404 (page: Next's notFound(); API:
+  the plain not-found body), signed out 401 / redirect. Each change runs in one transaction that
+  first locks the active admins FOR UPDATE (a test fires two admins disabling each other at once:
+  exactly one succeeds). Role change and disable end all the target's sessions; "sign out
+  everywhere" is the logout_all action; enable does not touch sessions. A no-op change (same role or
+  status) is 200 {changed:false} and writes no audit row. The added user's one-time password (24
+  base64url characters) is returned once in the POST response and shown once on the page.
+- (s9) Admin page look (no screenshot): Blueprint rules, marker "01 / USERS", headline "N people can
+  sign in.", hairline table, mono status, no tangerine anywhere (nothing on it is danger).
+- (s12.2) tests/unit/pages-access.int.test.ts calls every signed-in page component directly as
+  signed out, viewer, analyst, admin and "password change pending" (next/headers and
+  next/navigation faked; lib/api-client faked with fixtures from the real API in tests/fixtures/).
+  Each later page step adds its page to the PAGES list.
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout). Next: step 5.
+Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page). Next: step 6.
