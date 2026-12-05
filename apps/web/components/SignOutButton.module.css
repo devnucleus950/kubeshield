@@ -1,0 +1,14 @@
+.button {
+  height: 40px;
+  padding: 0 14px;
+  font-family: var(--font-mono-stack);
+  font-size: 14px;
+  color: var(--text);
+  background: transparent;
+  border: var(--hairline);
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--panel);
+}

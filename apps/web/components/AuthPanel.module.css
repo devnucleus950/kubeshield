@@ -1,0 +1,79 @@
+.page {
+  min-height: calc(100vh - 100px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.panel {
+  width: 100%;
+  max-width: 432px;
+  background: var(--panel);
+  border: var(--hairline);
+  padding: 40px;
+}
+
+.title {
+  font-size: 36px;
+  margin: 12px 0 8px;
+}
+
+.lead {
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  font-family: var(--font-mono-stack);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 16px 0 6px;
+}
+
+.input {
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--bg);
+  border: var(--hairline);
+  padding: 12px 14px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 0;
+}
+
+.error {
+  min-height: 24px;
+  margin: 14px 0 6px;
+  color: var(--signal-text);
+  font-size: 14px;
+}
+
+.primary {
+  font-weight: 600;
+  font-size: 16px;
+  padding: 14px 20px;
+  background: var(--text);
+  color: var(--bg);
+  border: 1px solid var(--text);
+  cursor: pointer;
+}
+
+.primary:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.secondary {
+  margin-top: 20px;
+}

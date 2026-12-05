@@ -3,6 +3,7 @@
 //   crumbs: logo, breadcrumb (incidents / <id> / ...), a slot on the right, toggle
 // Both end with the sign-out button.
 import Link from 'next/link';
+import { SignOutButton } from './SignOutButton';
 import type { ReactNode } from 'react';
 import { Logo } from './Logo';
 import { ServerThemeToggle } from './ServerThemeToggle';
@@ -19,7 +20,6 @@ export function AppHeader(props: {
   /** Right-hand slot before the toggle (live status, "graph view", RISK block). */
   right?: ReactNode;
   showUsers?: boolean;
-  signOut?: ReactNode;
 }) {
   return (
     <header className={styles.header}>
@@ -58,7 +58,7 @@ export function AppHeader(props: {
       <div className={styles.right}>
         {props.right}
         <ServerThemeToggle />
-        {props.signOut}
+        <SignOutButton />
       </div>
     </header>
   );

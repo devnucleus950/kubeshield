@@ -29,3 +29,35 @@ export function apiSettings(): z.infer<typeof apiSchema> {
   }
   return api;
 }
+
+const positive = z.coerce.number().int().positive();
+const authSchema = z.object({
+  WEB_DATABASE_URL: z.string().min(1),
+  SESSION_TTL_HOURS: positive.max(24 * 30).default(12),
+  SESSION_IDLE_MINUTES: positive.default(120),
+  LOGIN_MAX_FAILURES: positive.max(100).default(5),
+  LOGIN_WINDOW_MINUTES: positive.max(24 * 60).default(15),
+  // One cap for all emails together (no trustworthy per-client IP without a trusted proxy).
+  LOGIN_GLOBAL_MAX_FAILURES: positive.max(10_000).default(20),
+  INCIDENTS_POLL_SECONDS: positive.max(3600).default(10),
+});
+export type AuthSettings = z.infer<typeof authSchema>;
+
+let auth: AuthSettings | null = null;
+
+/** Sign-in and session settings. Names the bad setting, never its value. */
+export function authSettings(): AuthSettings {
+  if (!auth) {
+    const r = authSchema.safeParse(process.env);
+    if (!r.success) throw new Error(`Invalid web app setting: ${r.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+    auth = r.data;
+  }
+  return auth;
+}
+
+/** Tests change settings between cases. */
+export function resetSettingsForTests(): void {
+  cached = null;
+  api = null;
+  auth = null;
+}
