@@ -1,7 +1,11 @@
+/* The squares on one line; stages outside the four (section 8: "text after the squares")
+   wrap onto a short line below, so they never widen the table's stage column. */
 .wrap {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  max-width: 128px;
 }
 
 .square {
@@ -25,8 +29,10 @@
 }
 
 .others {
-  margin-left: 8px;
+  flex-basis: 100%;
+  margin-top: 2px;
   font-family: var(--font-mono-stack);
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.35;
   color: var(--muted);
 }

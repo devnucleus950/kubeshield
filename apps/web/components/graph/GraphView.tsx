@@ -82,6 +82,9 @@ function Canvas({ nodes, edges }: { nodes: ProcNode[]; edges: Edge[] }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        // A click handler is what makes React Flow give nodes pointer events (without one, and
+        // with selection and dragging off, it sets pointer-events: none and the pane eats clicks).
+        onNodeClick={(_, n) => ctx.select(n.id)}
         nodesDraggable={false}
         nodesConnectable={false}
         nodesFocusable={false}

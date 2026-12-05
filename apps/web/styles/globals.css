@@ -70,9 +70,10 @@ samp {
   font-family: var(--font-mono-stack);
 }
 
-/* Section marker: "01 / INCIDENTS" */
+/* Section marker: "01 / INCIDENTS". Regular weight even on an h2 (headings are 700). */
 .marker {
   font-family: var(--font-mono-stack);
+  font-weight: 400;
   font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -81,6 +82,7 @@ samp {
 
 .marker-muted {
   font-family: var(--font-mono-stack);
+  font-weight: 400;
   font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;

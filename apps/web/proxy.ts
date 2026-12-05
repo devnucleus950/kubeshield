@@ -5,30 +5,42 @@
 //     page can send a signed-out visitor to /login?next=<path>;
 //   - no session cookie at all on /app/* or /change-password: redirect to /login at once;
 //     on /api/* (except sign-in and theme): 401 at once.
-// Security headers and the CSP are added in step 10.
+//   - every response gets the Content-Security-Policy with a fresh nonce (also passed to
+//     Next.js in the request headers, so it marks its own scripts) and the other headers.
 import { NextResponse, type NextRequest } from 'next/server';
+import { contentSecurityPolicy, newNonce, STATIC_SECURITY_HEADERS } from './lib/security-headers';
 
 const PATH_HEADER = 'x-ks-path';
 const SESSION_COOKIE = 'ks_session';
 const OPEN_API = new Set(['/api/session:POST', '/api/theme:POST']);
 
+function secure(res: NextResponse, csp: string): NextResponse {
+  res.headers.set('Content-Security-Policy', csp);
+  for (const [k, v] of Object.entries(STATIC_SECURITY_HEADERS)) res.headers.set(k, v);
+  return res;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const nonce = newNonce();
+  const csp = contentSecurityPolicy(nonce, { dev: process.env.NODE_ENV === 'development', https: (process.env.WEB_ORIGIN ?? '').startsWith('https:') });
   const hasCookie = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (!hasCookie && (pathname === '/app' || pathname.startsWith('/app/') || pathname === '/change-password')) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = `?next=${encodeURIComponent(`${pathname}${search}`)}`;
-    return NextResponse.redirect(url);
+    return secure(NextResponse.redirect(url), csp);
   }
   if (!hasCookie && pathname.startsWith('/api/') && !OPEN_API.has(`${pathname}:${request.method}`)) {
-    return NextResponse.json({ error: { code: 'unauthorized', message: 'Sign in first' } }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    return secure(NextResponse.json({ error: { code: 'unauthorized', message: 'Sign in first' } }, { status: 401, headers: { 'Cache-Control': 'no-store' } }), csp);
   }
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(PATH_HEADER, `${pathname}${search}`);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+  return secure(NextResponse.next({ request: { headers: requestHeaders } }), csp);
 }
 
 export const config = {

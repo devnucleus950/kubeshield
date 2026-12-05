@@ -1,4 +1,4 @@
-/* Incidents list (docs reference: "Incidents · dark"). */
+/* Incidents list. Sizes in CSS px (the reference design was drawn at 2x). */
 .page {
   max-width: var(--page-max);
   margin: 0 auto;

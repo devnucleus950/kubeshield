@@ -1,4 +1,4 @@
-/* Process graph (docs reference: "Process graph · dark"; @2x, sizes in CSS px). */
+/* Process graph. Sizes in CSS px (the reference design was drawn at 2x). */
 .page {
   max-width: var(--page-max);
   margin: 0 auto;

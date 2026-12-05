@@ -1,4 +1,4 @@
-/* Landing page (docs reference: "Landing page", dark; @2x at 1280 CSS px). */
+/* Landing page. Sizes in CSS px at a 1280 px wide window. */
 .page {
   max-width: var(--page-max);
   margin: 0 auto;

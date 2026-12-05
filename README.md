@@ -9,10 +9,14 @@ A Kubernetes runtime security platform, built in phases.
   and a rule engine turns raw events into **detections**: a category, an attack stage, a
   score from 0 to 100 and a plain-language reason. A watcher also reports risky pod
   settings (privileged, host mounts, host network and more) as events of their own.
-- **Phase 3** (this version) turns scattered detections into **incidents**. A correlator
+- **Phase 3** turns scattered detections into **incidents**. A correlator
   groups each pod's detections into sessions of activity, rebuilds the process tree behind
   them, scores the whole incident with a breakdown that adds up, and writes a plain-language
   explanation. A small read-only API and new `inspect` views show the result.
+- **Phase 4** (this version) adds the **dashboard**: a Next.js web app with sign-in and
+  roles that shows the incidents, each one as a story (score ruler, timeline, what to check)
+  and as a process graph, in a dark and a light theme. The browser only ever talks to the
+  web app; the web app's server reads the Phase 3 API with the key, which never leaves it.
 
 ```
  simulator ──HTTP──▶ ingest API ──XADD──▶ Redis Stream ──▶ worker ──────────────▶ Postgres
@@ -77,9 +81,22 @@ npm run inspect -- incidents                     # one incident, score 100, four
 npm run inspect -- incident <first 6+ characters of its id>
 ```
 
+Then open the dashboard (Phase 4). Create the first admin once; the password is asked twice
+with a hidden prompt (never a flag, so it stays out of your shell history):
+
+```bash
+npm run users:create -- --email you@example.com --role admin
+npm run dev                   # now also starts the web app on http://127.0.0.1:3000
+```
+
+Open **http://127.0.0.1:3000** (use `127.0.0.1`, not `localhost`: the sign-in cookie and the
+Origin check are tied to it) and sign in. The list refreshes itself every 10 seconds, so a new
+`kill-chain` run appears while you watch.
+
 To check everything at once: `npm run e2e` (Phase 1 pipeline), `npm run e2e:phase2` (the
-whole Phase 2 flow against the cluster) and `npm run e2e:phase3` (every Phase 3 scenario,
-the rebuild check and the API). Each uses its own database, stream prefix and ports, so
+whole Phase 2 flow against the cluster), `npm run e2e:phase3` (every Phase 3 scenario,
+the rebuild check and the API) and `npm run e2e:phase4` (the whole stack plus the web app in
+a real browser, with the security drills). Each uses its own database, stream prefix and ports, so
 they never touch your data.
 
 ## The demo cluster
@@ -259,6 +276,67 @@ and changes nothing. It should print `RESULT: zero differences`; anything else n
 incidents and fields that differ, for example after you changed `rules/scoring.yaml`. `--apply`
 refuses while a correlator is running, then replaces all incident tables in one transaction.
 
+## The dashboard (Phase 4)
+
+```
+ browser ──HTTPS-ready, same origin──▶ web app (Next.js, 127.0.0.1:3000) ──x-api-key──▶ read API (127.0.0.1:4100)
+          pages, /api/incidents,        server components and route         (Phase 3, GET only)
+          /api/session, /api/theme      handlers; sessions in Postgres
+                                        as the ks_web role ─────────────▶ users, sessions, login_attempts, user_audit
+```
+
+### The screens
+
+| Address | Who | What |
+| --- | --- | --- |
+| `/` | anyone | What KubeShield does, how it works, and a four-step demo built from a real incident (no API call) |
+| `/login` | anyone | Email and password. Every failure reads "Email or password is wrong" |
+| `/app/incidents` | signed in | Four tiles, the incident table with stage squares, filters in the URL (`?status=open`, `?min_score=50`), a preview of the selected row; refreshes itself |
+| `/app/incidents/<id>` | signed in | The story: risk block, a score ruler whose parts add up to the score, the timeline, one paragraph, what to check, limits and the text tree |
+| `/app/incidents/<id>/graph` | signed in | The process tree as a graph (Tab moves between processes, Enter shows one), the selected process, a timeline to scale; "show as text" for screen readers |
+| `/app/admin/users` | admin | Add people (with a one-time password), change roles, disable, enable, sign out everywhere. Every change is audited |
+| `/change-password` | signed in | Change your password (forced after a one-time password) |
+
+Every page works in a dark and a light theme; the moon/sun button switches, and the choice is
+remembered in a cookie the server reads, so pages never flash in the wrong theme.
+
+### Users and roles
+
+```bash
+npm run users:create -- --email ana@example.com --role analyst             # hidden prompt, twice
+npm run users:create -- --email vic@example.com --role viewer --generate   # prints a one-time password
+npm run users:list
+npm run users:disable -- --email vic@example.com                          # also ends their sessions
+```
+
+Roles are `viewer`, `analyst` and `admin`. In Phase 4 viewers and analysts see the same
+screens; the difference is kept for Phase 5 (analysts will request responses, admins approve
+them). Only admins see the users page; to everyone else it does not exist (404).
+
+Passwords: 12 to 128 characters, not one of 20 very common ones; stored with Argon2id.
+Sessions: a random token in an HttpOnly, SameSite=Lax cookie (only its SHA-256 is stored), ending
+after 12 hours, or 2 hours without activity, or at sign-out. Five wrong passwords for one email
+lock it for 15 minutes; 20 failures across all emails within that window pause sign-in for everyone.
+
+### Security notes
+
+- The API key lives only in the web app's server environment. No `NEXT_PUBLIC_` setting
+  exists, server code is marked `server-only`, and the e2e run searches the built client bundle
+  for the key and checks that the browser never contacts port 4100.
+- Every page and route handler checks the session and role itself; `proxy.ts` only redirects
+  early. Every POST, PATCH and DELETE must carry `Origin: WEB_ORIGIN` (else 403).
+- Every response carries a Content-Security-Policy with a fresh nonce per request (no inline
+  scripts or styles, `frame-ancestors 'none'`, `connect-src 'self'`), `nosniff`,
+  `Referrer-Policy: same-origin` and a `Permissions-Policy` turning off camera, microphone and
+  location. Text from the evidence (command lines, pod names) is always rendered as text.
+- The `Secure` cookie flag is set only when `WEB_ORIGIN` is `https://`: over plain HTTP on
+  127.0.0.1 a browser would drop a Secure cookie and sign-in would silently fail.
+- **A public deployment needs a trusted reverse proxy.** On one machine every visitor is
+  127.0.0.1, so the sign-in limit "per IP" is one global cap across all emails, and the address
+  stored for sign-in attempts is the TCP peer. Behind a proxy you would serve HTTPS, set
+  `WEB_ORIGIN` to the public origin, and take the client address from that proxy (never from a
+  header the client can set).
+
 ## Detection rules
 
 `rules/detections.yaml` holds 20 rules: 12 for runtime activity (`KS-RT-001` to `012`:
@@ -424,18 +502,30 @@ safe local defaults, and `.env` (git-ignored) is loaded with Node's `--env-file`
 | `API_HOST`, `API_PORT` | `127.0.0.1`, `4100` | read API (a non-loopback host is logged as a warning) |
 | `API_READ_KEY` | generated by `npm run env:init` (64+ hex characters) | read API |
 | `API_MAX_LIMIT` | `200` | read API |
+| `WEB_HOST`, `WEB_PORT` | `127.0.0.1`, `3000` | web app (exits with a clear message if the port is taken) |
+| `WEB_ORIGIN` | `http://127.0.0.1:3000` | web app (Origin check; `Secure` cookies only when it is `https://`) |
+| `WEB_DATABASE_URL` | `postgres://ks_web:<generated>@127.0.0.1:5433/kubeshield` | web app, `users:*` |
+| `WEB_API_URL` | `http://127.0.0.1:4100` | web app's server (where it finds the read API) |
+| `SESSION_TTL_HOURS`, `SESSION_IDLE_MINUTES` | `12`, `120` | web app (absolute and idle session expiry) |
+| `LOGIN_MAX_FAILURES`, `LOGIN_WINDOW_MINUTES` | `5`, `15` | web app (per-email lockout; the window is also its length) |
+| `LOGIN_GLOBAL_MAX_FAILURES` | `20` | web app (one cap across all emails, in place of a per-IP limit) |
+| `INCIDENTS_POLL_SECONDS` | `10` | web app (incidents page refresh; paused while the tab is hidden) |
 | `LOG_LEVEL` | `info` | all |
 
 Postgres is on host port **5433** (not 5432) so it never clashes with a Postgres installed
 on your machine. Redis, Postgres, ingest, the read API and the kind API server listen on
-`127.0.0.1` only. `npm run db:migrate` also creates the `ks_correlator` and `ks_api` roles and
-sets their passwords from the two URLs above.
+`127.0.0.1` only. `npm run db:migrate` also creates the `ks_correlator`, `ks_api` and `ks_web`
+roles and sets their passwords from the URLs above. `ks_web` can touch only the four sign-in
+tables; it cannot read events, detections or incidents (the web app reads those through the API).
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Ingest, worker, k8s watcher, correlator and read API together, restarting on code changes |
+| `npm run dev` | Ingest, worker, k8s watcher, correlator, read API and (with `API_READ_KEY` set) the web app |
+| `npm run web` | The web app alone, in development mode (http://127.0.0.1:3000) |
+| `npm run web:build`, `npm run web:start` | Production build of the web app, and serving it |
+| `npm run users:create`, `users:list`, `users:disable` | Manage dashboard users (see "Users and roles") |
 | `npm run db:migrate` | Applies new files from `db/migrations/` (safe to run repeatedly) |
 | `npm run db:count` | Shows how many events are stored, by rule and priority |
 | `npm run sim -- ...` | The simulator |
@@ -449,6 +539,7 @@ sets their passwords from the two URLs above.
 | `npm run e2e` | The Phase 1 pipeline end to end, against its own database, port and stream prefix |
 | `npm run e2e:phase2` | Phase 2 end to end against the kind cluster (creates it if missing) |
 | `npm run e2e:phase3` | Phase 3 end to end: every scenario, the rebuild check and the API, with a 20 s quiet period |
+| `npm run e2e:phase4` | The whole stack plus the web app in Chromium: every page in both themes, the graph by keyboard, polling, and the security drills (about 6 minutes) |
 | `npm run build` | Type-checks every package (`tsc -b`, strict mode) |
 | `npm run env:init` | Creates `.env` with generated secrets; on an existing `.env` it only adds missing keys |
 
@@ -486,6 +577,21 @@ Phase 3:
 Performance: 10,000 detections across 49 pods, loaded with no outcomes, were all decided
 about 9 s after the correlator started.
 
+Phase 4 (all run by `npm run e2e:phase4` against a production build, in a real Chromium):
+
+| Drill | Result |
+| --- | --- |
+| Six wrong passwords for one email | The sixth was refused as "too many attempts" without checking the password; the right password worked again after the window |
+| A viewer opens the users page and calls `/api/admin/users` | The calm 404 page and a plain 404 from the API; nothing about users in either |
+| A session cookie copied, then sign out, then the cookie reused | Redirected to sign-in |
+| An admin disables a viewer who is signed in | The viewer's next request was refused |
+| Sign-in and an admin change with `Origin: https://evil.example` | 403 for both (the unit tests also check that nothing is recorded) |
+| Sign in with `?next=//evil.example` | Landed on `/app/incidents` |
+| Read API stopped while the incidents page is open | "Could not load this right now", the live dot went offline, polling kept retrying and the page recovered when the API came back |
+| A wrong (well-formed) `API_READ_KEY` in the web app | A loud `CONFIGURATION ERROR` line in the server log, the calm message in the page, a generic 503 from `/api/incidents`, and neither key in any response or log |
+| The hostile-command-line incident (markup, ESC[2J, U+202E, U+200B) | Shown as literal text on the list, story, graph and text tree; no script ran and no CSP violation was reported |
+| Production client bundle searched for the API key and the API's address | Not found |
+
 ## Repository layout
 
 ```
@@ -497,14 +603,17 @@ services/worker/      consumer loop, reclaim, enrichment, detection, rule hot re
 services/k8s-watcher/ informers, owner resolution, workload store, configuration checks, emitter
 services/correlator/  queue, advisory lock, per-pod transactions, scoring hot reload
 services/api/         the read API (GET only)
+apps/web/             the dashboard (Next.js): app/ pages and route handlers, components/, lib/ (API client, auth,
+                      layout and scoring helpers), styles/tokens.css, proxy.ts, server.ts, tests/unit and tests/e2e
 tools/simulator/      the scenarios (Phase 3: kill-chain, benign-noise, two-pods, pid-reuse, late-bridge) and the CLI
 tools/inspect/        events, detections, workloads, explain, replay, incidents, incident, tree
 tools/correlate-rebuild/ recompute every incident from detections (dry run by default)
+tools/users/          users:create, users:list, users:disable
 tools/migrate/        the tiny SQL migration runner and db:count
-db/migrations/        numbered .sql files (001 events ... 005 emitted_violations; 006 incidents, 007 outcomes, 008 roles, 009 tree detections)
+db/migrations/        numbered .sql files (001 events ... 005 emitted_violations; 006 incidents, 007 outcomes, 008 roles, 009 tree detections; 010 web auth)
 rules/                detections.yaml, suppressions.yaml and scoring.yaml
 k8s/                  kind cluster, namespaces, demo workloads, the watcher's RBAC
-scripts/              dev.mjs, e2e.sh, e2e-phase2.sh, e2e-phase3.sh, loadgen.ts, init-env.sh, k8s-up.sh, k8s-down.sh, watcher-kubeconfig.sh
+scripts/              dev.mjs, e2e.sh, e2e-phase2.sh, e2e-phase3.sh, e2e-phase4.sh, loadgen.ts, init-env.sh, k8s-up.sh, k8s-down.sh, watcher-kubeconfig.sh
 ```
 
 Services and tools import from the packages; the rebuild tool and tests also reuse the
@@ -532,11 +641,15 @@ API hold no cluster credentials.
 | `correlate:rebuild -- --apply` refuses | A correlator is running against that database; stop it first |
 | Dry run shows `processes` or `status` differences | Trees from before migration 009, or no correlator has swept recently. `--apply` refreshes them |
 | An incident never appears for an attack | Each detection's outcome says why: `npm run inspect -- incidents --errors`, or check for `skipped_low` (no detection scored 25+) |
+| Sign-in always says "Email or password is wrong" although they are right | Open the app at `http://127.0.0.1:3000` exactly (the cookie and the Origin check do not match `localhost`), and check the account with `npm run users:list` |
+| The dashboard says "Could not load this right now" | The read API is not running, or the web app has the wrong `API_READ_KEY` (its log then says CONFIGURATION ERROR) |
+| `web app: port 3000 is already in use` | Another process holds it; stop it, or set `WEB_PORT` and `WEB_ORIGIN` together |
 | Everything is slow or failing | Run `docker compose ps` first. Half of all errors are "the database is not running" |
 
-## Not in Phase 3
+## Not in Phase 4
 
-The dashboard and logins (Phase 4), alerts and automated responses (Phase 5), real Falco and
-the platform running inside the cluster (Phase 6). Incidents are per pod: an attack that moves
+Alerts and automated responses (Phase 5; the story page shows a disabled "Respond" button),
+real Falco and the platform running inside the cluster (Phase 6). The dashboard pages marked
+"soon" (detections, workloads, rules, audit) are not built. Incidents are per pod: an attack that moves
 between pods shows up as separate incidents, and the read API has no rate limit. Learning
 normal behaviour per workload is not implemented.

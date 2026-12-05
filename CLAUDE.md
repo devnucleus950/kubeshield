@@ -289,6 +289,10 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 ## Phase 4 commands
 - `npm run web` (dev, Turbopack), `npm run web:build`, `npm run web:start` (production; needs a build).
   The app serves http://127.0.0.1:3000. `npm run dev` also starts it when API_READ_KEY is set.
+- `npm run e2e:phase4`: the whole stack (own DB kubeshield_e2e4, prefix e2e4:, ports ingest 4013, API
+  4113, web 3100; poll 5 s, login window 1 min) + the Playwright suite in apps/web/tests/e2e (drills
+  1-7, 9), drill 8 (wrong key) and drill 10 (key not in the client bundle); prints the screenshot folder.
+  The suite alone: `npx playwright test -c apps/web/tests/e2e/playwright.config.ts` with the E2E_* env.
 - `npm run users:create -- --email you@example.com --role admin` (hidden prompt, asked twice);
   `--generate` prints a one-time password (must be changed at first sign-in); `--password-stdin`
   reads one line from a pipe (scripts). `npm run users:list`, `npm run users:disable -- --email x`.
@@ -319,10 +323,22 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   in jsdom: page tests inspect the returned element tree; components are rendered on their own.
 - Under the jsdom test environment import.meta.url is not a file:// URL: load fixtures from
   process.cwd() (vitest runs at the repository root).
+- .env sets NODE_ENV=development; a script that sources .env must run `next build` with NODE_ENV unset
+  (`env -u NODE_ENV`), or the build refuses.
+- React Flow gives nodes `pointer-events: none` when they are not selectable, draggable or clickable:
+  without an `onNodeClick` handler, mouse clicks on our node buttons hit the pane (found by Playwright;
+  keyboard Enter still worked, so a keyboard-only test would have missed it).
 - `pkill -f`/`pgrep -f` with a pattern that also appears in the running shell's own command line
   kills that shell (exit 144). Stop a server by its port instead (`ss -ltnpH "sport = :3000"`).
 - In dev mode Next.js 16 refuses a second dev server for the same folder ("You can access the
   existing server at ..."), before our port check runs. Test the port-in-use message in production.
+- Under `set -e`, a failing command inside an EXIT trap becomes the script's exit status: e2e-phase4
+  printed PASSED and exited 1 because `ss | grep` found no listener in cleanup (pipefail). Helpers
+  that may legitimately find nothing end in `|| true`.
+- `npm run -s <name>` hides "Missing script": the exit code is 1 with no output. The repo-wide type
+  check is `npm run build` (tsc -b); there is no lint or typecheck script.
+- Drill 8 needs a WELL-FORMED wrong key (64 hex): a malformed one is rejected by the web app's own
+  config check before any API call, which tests something else.
 
 ## Phase 4 preflight outcome (approved 2026-12-05)
 - Root dev deps (installed by the developer, exact): @playwright/test 1.65.2, @testing-library/react
@@ -514,10 +530,39 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   --signal-text and "Next step" in signal fill, like the main call to action.
 - (s9) Footer: "An open learning project. Watch, judge, connect and explain are built, with this
   dashboard to read them; safe responses are next."
+- (s12.8) CSP (lib/security-headers.ts, set in proxy.ts on every response it handles, redirects and
+  401s included): default-src 'self'; script-src 'self' 'nonce-N' 'strict-dynamic'; style-src 'self'
+  'nonce-N'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none';
+  base-uri 'self'; form-action 'self'; frame-ancestors 'none'. Dev adds 'unsafe-eval' and inline styles
+  (as the Next.js guide says); upgrade-insecure-requests only with an https WEB_ORIGIN. The nonce goes
+  to Next.js in the request headers (it marks its scripts). nosniff, Referrer-Policy same-origin,
+  Permissions-Policy (camera, microphone, geolocation, payment, usb off), X-Frame-Options DENY and
+  COOP same-origin come from next.config.ts headers() for every response, static files included.
+- (s8 rule 7) Contrast is computed from tokens.css in a test for every pairing the screens use, both
+  themes. Finding: light --ok (#3F7A55) on --bg is 4.37:1, under 4.5. --ok is text only on --panel
+  (stat tile number, users table status: 4.6+), and a test pins those two uses; the token is unchanged.
+- (s13.3) Playwright suite (apps/web/tests/e2e): every test fails on a CSP violation, a console error
+  it did not expect, a request to the API port or any request off the app's origin. Specs: landing,
+  auth (sign-in/out, drills 1, 3, 5, 6), roles (drills 2, 4), pages (every page in both themes with
+  data-theme in the first HTML, toggle remembered, system preference, drill 9, screenshots), graph
+  (mouse, Tab order, Enter, fit, text view), polling (a new incident id appears without a reload),
+  api-down (drill 7), a11y (skip link first, every control reachable with a visible focus ring).
+- (s14) Simulator scenario `hostile-cmdline` (Phase 4 drill 9): a shell and a credential read whose
+  command lines carry markup, ESC[2J, U+202E and U+200B (built with String.fromCharCode).
+- (s13) e2e-phase4 runs shell-attack and file-tamper (Phase 1/2) on old-cache at the current time and
+  the Phase 3 scenarios in past windows, like e2e-phase3; test users get a random password through
+  `users:create --password-stdin`; LOGIN_WINDOW_MINUTES=1 so drill 1 sees the lock end.
+- (s8) Section markers (`.marker`, `.marker-muted`) are font-weight 400 even on an h2 (headings are
+  700); found in the visual check (the story and graph headings rendered bold, the references are regular).
+- (s9) Stage squares: stages outside the four stay as text after the squares (section 8), on their own
+  small line under them (capped width), so the stage column never squeezes the pod names.
+- (s9) The selected graph node keeps its focus-colour outline (the reference shows none): once another
+  node is selected it is the only visible mark of the selection.
+- (s13.3) Drill 9 covers the list (hostile incident selected), story, graph and text views.
 - (s13) Web unit and component tests live in apps/web/tests/unit (vitest include extended,
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
-Phase 4 IN PROGRESS: steps 1-4 done (scaffold and theme; /v1/stats and the API client; auth tables, ks_web, users CLI; sign-in, sessions, guard, lockout; roles and users page; incidents list; incident story; process graph; landing page). Next: step 10.
+Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
