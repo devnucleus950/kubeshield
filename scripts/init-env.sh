@@ -32,6 +32,12 @@ if [ -e .env ]; then
     echo "Added API_DATABASE_URL to .env."
     added=1
   fi
+  # Phase 4: the web app's own role (auth tables only).
+  if ! grep -q '^WEB_DATABASE_URL=' .env; then
+    printf '\n# Added by env:init for Phase 4: the ks_web role, auth tables only (npm run db:migrate sets its password)\nWEB_DATABASE_URL=postgres://ks_web:%s@127.0.0.1:5433/%s\n' "$(openssl rand -hex 16)" "$db_name" >> .env
+    echo "Added WEB_DATABASE_URL to .env."
+    added=1
+  fi
   [ "$added" = 1 ] || echo ".env already exists, leaving it alone."
   exit 0
 fi
@@ -42,6 +48,7 @@ db_password=$(openssl rand -hex 16)
 read_key=$(openssl rand -hex 32)
 correlator_password=$(openssl rand -hex 16)
 api_password=$(openssl rand -hex 16)
+web_password=$(openssl rand -hex 16)
 
 # Replace the placeholder values in .env.example.
 sed -e "s/replace-with-output-of-openssl-rand-hex-32/${api_key}/" \
@@ -49,6 +56,7 @@ sed -e "s/replace-with-output-of-openssl-rand-hex-32/${api_key}/" \
     -e "s/replace-with-a-password-you-choose/${db_password}/g" \
     -e "s/replace-with-a-third-openssl-rand-hex-32/${read_key}/" \
     -e "s/replace-with-correlator-password/${correlator_password}/" \
-    -e "s/replace-with-api-password/${api_password}/" .env.example > .env
+    -e "s/replace-with-api-password/${api_password}/" \
+    -e "s/replace-with-web-password/${web_password}/" .env.example > .env
 chmod 600 .env
 echo "Created .env with new API keys and a database password."

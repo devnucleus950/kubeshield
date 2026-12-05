@@ -34,7 +34,10 @@
     "api": "npm run -s start -w @kubeshield/api",
     "web": "npm run -s dev -w @kubeshield/web",
     "web:build": "npm run -s build -w @kubeshield/web",
-    "web:start": "npm run -s start -w @kubeshield/web"
+    "web:start": "npm run -s start -w @kubeshield/web",
+    "users:create": "npm run -s start -w @kubeshield/users -- create",
+    "users:list": "npm run -s start -w @kubeshield/users -- list",
+    "users:disable": "npm run -s start -w @kubeshield/users -- disable"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

@@ -36,6 +36,9 @@
     },
     {
       "path": "services/api"
+    },
+    {
+      "path": "tools/users"
     }
   ]
 }

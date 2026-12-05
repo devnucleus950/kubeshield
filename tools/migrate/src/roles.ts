@@ -1,4 +1,4 @@
-// Sets the passwords (and LOGIN) of the Phase 3 database roles from the connection
+// Sets the passwords (and LOGIN) of the Phase 3 and 4 database roles from the connection
 // URLs in .env, so no password is ever written into a migration. Runs as the admin
 // user from DATABASE_URL. Never prints a password.
 import pg from 'pg';
@@ -6,6 +6,7 @@ import pg from 'pg';
 export const SERVICE_ROLES = [
   { role: 'ks_correlator', env: 'CORRELATOR_DATABASE_URL' },
   { role: 'ks_api', env: 'API_DATABASE_URL' },
+  { role: 'ks_web', env: 'WEB_DATABASE_URL' }, // Phase 4: the web app's auth tables only
 ] as const;
 
 export class RoleUrlError extends Error {}
