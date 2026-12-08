@@ -1,4 +1,4 @@
-# Suppressions: scoped, expiring exceptions to detection rules (docs/phase2.md section 9.5).
+# Suppressions: scoped, expiring exceptions to detection rules (Phase 2 brief, section 9.5).
 #
 # A suppressed detection is still stored, marked suppressed, and shown by
 # `inspect` (step 8). Nothing is silently dropped.

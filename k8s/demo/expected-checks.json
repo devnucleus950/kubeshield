@@ -1,5 +1,5 @@
 {
-  "_comment": "Configuration checks (docs/phase2.md section 11) each demo pod must produce, exactly once. Used by the Phase 2 e2e script. Keep in step with the headers of the manifests in this folder.",
+  "_comment": "Configuration checks (Phase 2 brief, section 11) each demo pod must produce, exactly once. Used by the Phase 2 e2e script. Keep in step with the headers of the manifests in this folder.",
   "payments/payments": [],
   "batch/legacy-batch": ["privileged", "root_or_privesc", "no_limits"],
   "platform/node-agent": ["sensitive_host_path", "host_namespaces"],

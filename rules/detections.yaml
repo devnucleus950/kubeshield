@@ -1,4 +1,4 @@
-# KubeShield detection rules (docs/phase2.md section 9.3).
+# KubeShield detection rules (Phase 2 brief, section 9.3).
 #
 # Rules are DATA: a fixed set of operators, no code, no regular expressions.
 # The worker re-reads this file within about 10 seconds of a change; a broken

@@ -566,3 +566,5 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
 ## Progress
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
+Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).
+The developer wants some UI tweaks later (not yet listed). Next: Phase 5; wait for its brief.

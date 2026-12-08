@@ -1,5 +1,5 @@
 -- The events table: one row per security event, one column per field in
--- section 6.2 of docs/phase1.md. Everything later phases query is a real column.
+-- section 6.2 of the Phase 1 brief. Everything later phases query is a real column.
 
 CREATE TABLE events (
   event_id        uuid        PRIMARY KEY,           -- assigned by ingest; makes retries safe

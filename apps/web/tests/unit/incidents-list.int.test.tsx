@@ -117,6 +117,23 @@ function findAll(node: unknown, type: unknown, out: { props: Record<string, unkn
   return out;
 }
 
+/** data-testid -> text of the elements that carry one, in a returned (not rendered) tree. */
+function testIds(node: unknown, out: Record<string, string> = {}): Record<string, string> {
+  if (Array.isArray(node)) for (const n of node) testIds(n, out);
+  else if (node && typeof node === 'object' && 'props' in node) {
+    const props = (node as { props: Record<string, unknown> }).props;
+    if (typeof props['data-testid'] === 'string') out[props['data-testid']] = textOf(props.children);
+    testIds(props.children, out);
+  }
+  return out;
+}
+
+function textOf(node: unknown): string {
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  return node && typeof node === 'object' && 'props' in node ? textOf((node as { props: { children?: unknown } }).props.children) : '';
+}
+
 describe('the page (server tree)', () => {
   it('API down: the calm "could not load" message, no table, and the poller still runs', async () => {
     const Page = (await import('../../app/app/incidents/page')).default;
@@ -129,6 +146,23 @@ describe('the page (server tree)', () => {
     const poller = findAll(tree, IncidentsPoller);
     expect(poller).toHaveLength(1);
     expect(poller[0]!.props).toMatchObject({ signature: 'error', intervalMs: 10_000 });
+  });
+
+  it('empty states: nothing on file says KubeShield is watching; a filter with no match says so', async () => {
+    const Page = (await import('../../app/app/incidents/page')).default;
+    state.token = cookie.vic!.split('=')[1]!;
+    const html = async (query: Record<string, string>) => {
+      const tree = await Page({ searchParams: Promise.resolve(query) });
+      expect(findAll(tree, IncidentTable)).toHaveLength(0);
+      return testIds(tree);
+    };
+    const nothing = { ...fixtures.stats, open_incidents: 0, critical_incidents: 0, pods_involved: 0, detections_grouped: 0, incidents_total: 0 };
+    const stats = vi.spyOn(fakeApi, 'stats').mockResolvedValue(nothing);
+    const list = vi.spyOn(fakeApi, 'listIncidents').mockResolvedValue({ items: [], limit: 50, next_before: null });
+    expect(await html({})).toEqual({ empty: 'Nothing to report. KubeShield is watching.' });
+    stats.mockRestore();
+    expect(await html({ status: 'open' })).toEqual({ 'empty-filter': 'No incidents match this filter.' });
+    list.mockRestore();
   });
 
   it('selected comes from ?selected= (validated); unknown or junk values fall back to the first row', async () => {
