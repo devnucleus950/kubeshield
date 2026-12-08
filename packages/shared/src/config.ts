@@ -2,6 +2,7 @@
 // A missing or malformed variable stops the process with a clear message
 // instead of failing mysteriously later.
 import { z } from 'zod';
+import { FORBIDDEN_RESPONSE_NAMESPACES, isDns1123Label } from './responses.js';
 
 const common = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -184,3 +185,27 @@ export function withDatabase(databaseUrl: string, dbName: string): string {
   url.pathname = `/${dbName}`;
   return url.toString();
 }
+
+// Phase 5: the responder. The namespace list is a safety boundary, so it is strict.
+export const responderConfigSchema = z.object({
+  ...common,
+  RESPONDER_DATABASE_URL: z.string().min(1),
+  RESPONDER_KUBECONFIG: z.string().min(1).default('.kube/kubeshield-responder.kubeconfig'),
+  // Off by default. Only the exact string "true" turns execution on.
+  RESPONSE_EXECUTE: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
+  RESPONSE_NAMESPACES: csvList('payments,batch,platform,legacy')
+    .refine((list) => list.length > 0, 'must name at least one namespace')
+    .refine((list) => list.every(isDns1123Label), 'must be namespace names separated by commas')
+    .refine(
+      (list) => !list.some((n) => (FORBIDDEN_RESPONSE_NAMESPACES as readonly string[]).includes(n)),
+      `may never contain ${FORBIDDEN_RESPONSE_NAMESPACES.join(', ')}`,
+    ),
+  RESPONSE_REQUEST_TTL_MINUTES: positiveInt.max(24 * 60).default(30),
+  RESPONSE_APPROVED_MAX_AGE_MINUTES: positiveInt.max(60).default(5),
+  RESPONDER_POLL_MS: positiveInt.min(200).max(60_000).default(2000),
+  RESPONDER_STALE_EXECUTING_SECONDS: positiveInt.min(5).max(3600).default(60),
+});
+export type ResponderConfig = z.infer<typeof responderConfigSchema>;

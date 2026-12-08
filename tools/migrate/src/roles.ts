@@ -6,7 +6,8 @@ import pg from 'pg';
 export const SERVICE_ROLES = [
   { role: 'ks_correlator', env: 'CORRELATOR_DATABASE_URL' },
   { role: 'ks_api', env: 'API_DATABASE_URL' },
-  { role: 'ks_web', env: 'WEB_DATABASE_URL' }, // Phase 4: the web app's auth tables only
+  { role: 'ks_web', env: 'WEB_DATABASE_URL' }, // Phase 4: the web app's own tables only
+  { role: 'ks_responder', env: 'RESPONDER_DATABASE_URL' }, // Phase 5: response requests only
 ] as const;
 
 export class RoleUrlError extends Error {}

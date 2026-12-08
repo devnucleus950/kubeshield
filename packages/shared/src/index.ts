@@ -5,3 +5,4 @@ export * from './config.js';
 export * from './fixtures.js';
 export * from './workload.js';
 export * from './detection.js';
+export * from './responses.js';

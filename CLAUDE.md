@@ -603,6 +603,18 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - (s11) services/responder/src/permissions.ts is the one permission table, used by the cluster test
   and the startup self-check. It adds "get" and "list networkpolicies = yes" to the brief's rows
   (the responder needs them; too little power must also refuse to start).
+- (s8) Migration 011_responses. The trigger raises KS001 (move not allowed), KS002 (actor or role
+  not allowed) and KS003 (condition not met); the web maps them to 409/403. Beyond the brief's table
+  it also: fixes plan, dry_run and target_uid once planning ends; refuses any change of what was
+  asked; allows no-status updates only for the responder renewing claimed_at while planning or
+  executing; requires an undo to copy its done isolate's target and incident; and refuses
+  approved -> executing when the approval is older than the passed limit.
+- (s8) Expiry limits reach the database as `kubeshield.request_ttl_seconds` and
+  `kubeshield.approved_max_age_seconds`, SET LOCAL by the responder.
+- (s8) response_requests.incident_id has no foreign key: correlate:rebuild replaces incidents.
+  plan_error is jsonb {code, message}. dry_run needs `passed: true` (alert: passed and skipped).
+- (s6) Shared words and the responder's settings schema are in packages/shared (responses.ts).
+- (s13) tools/migrate/src/responses-testdb.ts is the Phase 5 test fixture (legal moves only).
 
 ## Phase 5 commands
 - `npm run k8s:responder-creds`: applies k8s/responder/ and writes the responder kubeconfig (24 h
@@ -611,7 +623,7 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-2 done.
+Phase 5: steps 1-3 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).
