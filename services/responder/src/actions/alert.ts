@@ -1,6 +1,7 @@
 // Alert: marks an incident as acknowledged by two named people. It never touches the
 // cluster, so it runs even with RESPONSE_EXECUTE off, and it cannot be undone.
 import type { Action } from '../types.js';
+import { approverNotValid } from './common.js';
 
 export const alert: Action = {
   needsCluster: false,
@@ -15,7 +16,7 @@ export const alert: Action = {
 
   async execute(ctx, request) {
     if (!(await ctx.approverStillValid())) {
-      return { status: 'failed', result: { code: 'approver_not_valid', message: 'The approver is no longer an active admin' } };
+      return approverNotValid();
     }
     ctx.logger.warn({ incident_id: request.incident_id, requested_by: request.requested_by, approved_by: request.decided_by }, 'response.alert');
     return { status: 'done', result: { acknowledged: true } };

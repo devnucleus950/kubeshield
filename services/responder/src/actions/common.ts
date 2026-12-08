@@ -2,7 +2,7 @@
 // dry-run call into a verdict line.
 import { ClusterError, type Cluster } from '../cluster.js';
 import { refusal } from '../plan.js';
-import type { ActionContext, CallRecord, Refusal } from '../types.js';
+import type { ActionContext, CallRecord, ExecuteOutcome, Refusal } from '../types.js';
 
 export interface DryRunLine {
   verb: string;
@@ -42,3 +42,9 @@ export async function dryRun(
     return { ...meta, ok: false, status: err.status, message: err.message };
   }
 }
+
+export function failed(code: string, message: string, extra: Record<string, unknown> = {}): ExecuteOutcome {
+  return { status: 'failed', result: { ...extra, code, message: message.slice(0, 500) } };
+}
+
+export const approverNotValid = () => failed('approver_not_valid', 'The approver is no longer an active admin');

@@ -627,6 +627,18 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
   matchExpressions operator counts as matching (refuse). Verified against the API server.
 - (s9) A definite 4xx on any planning call is `dry_run_refused`; no answer, 5xx, 429 or 401 leaves
   the request in planning.
+- (s9) Execute outcomes: done / simulated / failed, or "no verdict" (stays executing, resumed later)
+  whenever the cluster's real state cannot be seen. First run with the cluster unreachable before any
+  write: failed `cluster_unreachable`. Extra failure codes: approver_not_valid, create_failed,
+  patch_failed, policy_conflict, delete_failed.
+- (s9, s12.8) Resumed isolate, pod carries our label: done if same UID and exactly our policy;
+  otherwise the label is removed first, then failed (a policy that was altered is left for a person).
+  With the switch off in that state nothing is touched: it stays executing.
+- (s12.9) A resumed isolate that fails also removes the unused policy of the interrupted run.
+- (s9) Undo: what is already gone counts as done (also with execution off, if nothing is left). A
+  refused policy delete after the label is gone: failed `delete_failed`; a new undo finishes it.
+- (s9) Consequence to know: the approval age is checked only when execution starts, so a request
+  left in executing is carried out (all other checks re-run) whenever the responder returns.
 
 ## Phase 5 pitfalls
 - Never log a client-node error: `ApiException.message` includes response headers and bodies. k8s.ts
@@ -645,7 +657,7 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-5 done.
+Phase 5: steps 1-6 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).
