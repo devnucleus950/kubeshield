@@ -1,0 +1,56 @@
+# Gives each namespace's Role to the responder's ServiceAccount.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubeshield-responder
+  namespace: payments
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubeshield-responder
+subjects:
+  - kind: ServiceAccount
+    name: kubeshield-responder
+    namespace: kubeshield-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubeshield-responder
+  namespace: batch
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubeshield-responder
+subjects:
+  - kind: ServiceAccount
+    name: kubeshield-responder
+    namespace: kubeshield-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubeshield-responder
+  namespace: platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubeshield-responder
+subjects:
+  - kind: ServiceAccount
+    name: kubeshield-responder
+    namespace: kubeshield-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubeshield-responder
+  namespace: legacy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubeshield-responder
+subjects:
+  - kind: ServiceAccount
+    name: kubeshield-responder
+    namespace: kubeshield-system

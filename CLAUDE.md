@@ -600,9 +600,18 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - (s2) Light --ok is #38704E, so the Phase 4 rule "--ok only on panels" is obsolete: its test was
   replaced by "every text token on --bg and --panel" plus "no other token is used as text".
 - (s2) test/global-setup.ts fails the run if the tests leave a new user in kubeshield_test.
+- (s11) services/responder/src/permissions.ts is the one permission table, used by the cluster test
+  and the startup self-check. It adds "get" and "list networkpolicies = yes" to the brief's rows
+  (the responder needs them; too little power must also refuse to start).
+
+## Phase 5 commands
+- `npm run k8s:responder-creds`: applies k8s/responder/ and writes the responder kubeconfig (24 h
+  token). Refuses unless the CURRENT context is kind-kubeshield.
+- `npm run k8s:check-netpol`: proves with traffic that the cluster enforces NetworkPolicy.
+- `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: step 1 done.
+Phase 5: steps 1-2 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).

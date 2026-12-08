@@ -38,7 +38,10 @@
     "web:start": "npm run -s start -w @kubeshield/web",
     "users:create": "npm run -s start -w @kubeshield/users -- create",
     "users:list": "npm run -s start -w @kubeshield/users -- list",
-    "users:disable": "npm run -s start -w @kubeshield/users -- disable"
+    "users:disable": "npm run -s start -w @kubeshield/users -- disable",
+    "k8s:responder-creds": "bash scripts/k8s-responder-creds.sh",
+    "k8s:check-netpol": "bash scripts/k8s-check-netpol.sh",
+    "test:cluster": "vitest run -c vitest.cluster.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

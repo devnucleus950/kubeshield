@@ -39,6 +39,9 @@
     },
     {
       "path": "tools/users"
+    },
+    {
+      "path": "services/responder"
     }
   ]
 }

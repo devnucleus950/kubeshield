@@ -1,0 +1,19 @@
+{
+  "name": "@kubeshield/responder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Carries out approved responses. The only process with write rights to the cluster.",
+  "dependencies": {
+    "@kubernetes/client-node": "^2.0.2",
+    "@kubeshield/shared": "*",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
+  },
+  "scripts": {
+    "start": "node --env-file=../../.env --import tsx src/main.ts"
+  }
+}
