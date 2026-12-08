@@ -56,9 +56,27 @@ export function authSettings(): AuthSettings {
   return auth;
 }
 
+const responseSchema = z.object({
+  // Must match the responder's: a request older than this can no longer be approved.
+  RESPONSE_REQUEST_TTL_MINUTES: positive.max(24 * 60).default(30),
+  RESPONSES_POLL_SECONDS: positive.max(60).default(3),
+});
+
+let response: z.infer<typeof responseSchema> | null = null;
+
+export function responseSettings(): z.infer<typeof responseSchema> {
+  if (!response) {
+    const r = responseSchema.safeParse(process.env);
+    if (!r.success) throw new Error(`Invalid web app setting: ${r.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+    response = r.data;
+  }
+  return response;
+}
+
 /** Tests change settings between cases. */
 export function resetSettingsForTests(): void {
   cached = null;
   api = null;
   auth = null;
+  response = null;
 }

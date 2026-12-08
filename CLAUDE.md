@@ -639,6 +639,16 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
   refused policy delete after the label is gone: failed `delete_failed`; a new undo finishes it.
 - (s9) Consequence to know: the approval age is checked only when execution starts, so a request
   left in executing is carried out (all other checks re-run) whenever the responder returns.
+- (s10) Route order: Origin, session, role (too low: 404), strict body, id (not a UUID: 404), then
+  the database. approve/reject need admin (an analyst gets 404). Order inside a decision: own
+  request 403, expired 409, wrong status 409, confirm mismatch 400. The row is read FOR UPDATE, so
+  of two approvals one gets 409. Cancel by a non-requester analyst/admin is 403.
+- (s10) POST /api/responses: merged incident 409, no pod name or UID 409, read API down 503, second
+  open isolate 409. The incident schema now keeps `pod_uid`. A database refusal (KS001-3) is logged
+  as "THE DATABASE REFUSED" and answered 403 or 409.
+- (s10) GET /api/responses also returns the responder state, the awaiting count and a `signature`
+  the pages poll. Paging cursor: `<requested_at ISO ms>_<id>`.
+- (s12.3, s12.11) services/responder/src/repo-rules.test.ts checks the import and child_process rules.
 
 ## Phase 5 pitfalls
 - Never log a client-node error: `ApiException.message` includes response headers and bodies. k8s.ts
@@ -657,7 +667,7 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-6 done.
+Phase 5: steps 1-7 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).

@@ -50,6 +50,11 @@ export function testUsers(admin: pg.Pool, domain: string): TestUsers {
       const like = `%-${tag}@${domain}`;
       const ids = (await admin.query<{ id: string }>('SELECT id FROM users WHERE email LIKE $1', [like])).rows.map((r) => r.id);
       if (ids.length) {
+        // Response requests (and their trail) reference users; they go first.
+        const mine = `SELECT id FROM response_requests WHERE requested_by = ANY($1)`;
+        await admin.query(`DELETE FROM response_audit WHERE request_id IN (${mine}) OR request_id IN (SELECT id FROM response_requests WHERE undo_of IN (${mine}))`, [ids]);
+        await admin.query(`DELETE FROM response_requests WHERE undo_of IN (${mine})`, [ids]);
+        await admin.query('DELETE FROM response_requests WHERE requested_by = ANY($1)', [ids]);
         await admin.query('DELETE FROM user_audit WHERE target_id = ANY($1) OR actor_id = ANY($1)', [ids]);
         await admin.query('DELETE FROM users WHERE id = ANY($1)', [ids]);
       }

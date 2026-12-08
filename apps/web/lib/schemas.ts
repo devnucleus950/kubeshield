@@ -129,6 +129,8 @@ export const processNodeSchema: z.ZodType<ProcessNode> = z.lazy(() =>
 export const incidentSchema = z.object({
   id: uuid,
   status: z.enum(['open', 'closed']),
+  // The pod's UID: a response acts on this pod only, never on a later one with its name.
+  pod_uid: z.string().max(64),
   namespace: z.string().nullable(),
   pod: z.string().nullable(),
   workload_kind: z.string().nullable(),
