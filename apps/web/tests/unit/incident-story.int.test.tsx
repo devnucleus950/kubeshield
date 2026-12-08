@@ -125,15 +125,15 @@ describe('the story of the kill-chain incident', () => {
     for (const e of K.explanation.timeline) expect(document.body.textContent).toContain(e.fact);
   });
 
-  it('03, 04, limits and the disabled respond button', async () => {
+  it('03, 04, limits; a viewer gets no Respond button at all', async () => {
     await renderMain(K.id);
     expect(document.body.textContent).toContain(K.explanation.summary);
     const checks = screen.getByRole('heading', { name: '04 / What to check' }).parentElement!.querySelectorAll('li');
     expect(checks).toHaveLength(K.explanation.what_to_check.length);
     expect(checks[0]!.textContent).toBe(`01${K.explanation.what_to_check[0]}`);
     expect(screen.getByRole('complementary', { name: 'Limits' }).textContent).toBe(`Limits ${K.explanation.limits.join(' ')}`);
-    const respond = screen.getByRole('button', { name: 'Respond · arrives in Phase 5' }) as HTMLButtonElement;
-    expect(respond.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /respond/i })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Responses for this incident' })).toBeTruthy();
   });
 
   it('05: the text tree with danger rows and the graph link', async () => {

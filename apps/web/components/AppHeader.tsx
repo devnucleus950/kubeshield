@@ -1,5 +1,5 @@
 // The signed-in header. Two layouts, as in the screenshots:
-//   nav:    logo, mono nav (incidents active; the rest "soon"), live dot + role, toggle
+//   nav:    logo, mono nav (incidents, responses, audit; the rest "soon"), live dot, toggle
 //   crumbs: logo, breadcrumb (incidents / <id> / ...), a slot on the right, toggle
 // Both end with the sign-out button.
 import Link from 'next/link';
@@ -9,17 +9,19 @@ import { Logo } from './Logo';
 import { ServerThemeToggle } from './ServerThemeToggle';
 import styles from './AppHeader.module.css';
 
-const SOON = ['detections', 'workloads', 'rules', 'audit'] as const;
+const SOON = ['detections', 'workloads', 'rules'] as const;
 
 export type Crumb = { label: string; href?: string };
 
 export function AppHeader(props: {
   variant: 'nav' | 'crumbs';
-  active?: 'incidents' | 'users';
+  active?: 'incidents' | 'responses' | 'audit' | 'users';
   crumbs?: Crumb[];
   /** Right-hand slot before the toggle (live status, "graph view", RISK block). */
   right?: ReactNode;
   showUsers?: boolean;
+  /** Admins only: requests waiting for approval, shown next to "responses". */
+  awaiting?: number;
 }) {
   return (
     <header className={styles.header}>
@@ -31,6 +33,18 @@ export function AppHeader(props: {
         <nav className={styles.nav} aria-label="Main">
           <Link href="/app/incidents" className={styles.link} aria-current={props.active === 'incidents' ? 'page' : undefined}>
             incidents
+          </Link>
+          <Link href="/app/responses" className={styles.link} aria-current={props.active === 'responses' ? 'page' : undefined} prefetch={false}>
+            responses
+            {props.awaiting ? (
+              <span className={styles.count} data-testid="awaiting-count">
+                {props.awaiting}
+                <span className="sr-only"> waiting for approval</span>
+              </span>
+            ) : null}
+          </Link>
+          <Link href="/app/audit" className={styles.link} aria-current={props.active === 'audit' ? 'page' : undefined} prefetch={false}>
+            audit
           </Link>
           {SOON.map((s) => (
             <span key={s} className={styles.soon} aria-disabled="true" title="coming soon">

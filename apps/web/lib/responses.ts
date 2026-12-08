@@ -346,3 +346,36 @@ export async function incidentResponses(incidentId: string, ttlMinutes: number, 
 export function signature(requests: readonly Pick<RequestSummary, 'id' | 'status'>[], extra = ''): string {
   return `${requests.map((r) => `${r.id}:${r.status}`).join('|')}#${extra}`;
 }
+
+/** The Responses page and GET /api/responses: one computation, so their signatures agree. */
+export async function listView(f: ListFilter, ttlMinutes: number) {
+  const [list, waiting, responder, awaiting] = await Promise.all([
+    listRequests(f, ttlMinutes),
+    listRequests({ status: 'awaiting_approval' }, ttlMinutes),
+    responderState(),
+    awaitingCount(ttlMinutes),
+  ]);
+  // While something waits, change once a minute so "expires in" stays right.
+  const minute = waiting.items.length ? Math.floor(Date.now() / 60_000) : 0;
+  return {
+    items: list.items,
+    next_before: list.next_before,
+    waiting: waiting.items,
+    responder,
+    awaiting,
+    signature: signature([...waiting.items, ...list.items], `${responder.state}/${awaiting}/${minute}`),
+  };
+}
+
+/** The request page and GET /api/responses/[id]. */
+export async function detailView(id: string, ttlMinutes: number) {
+  const request = await getRequest(id, ttlMinutes);
+  if (!request) return null;
+  const [rows, responder] = await Promise.all([trail(request.id), responderState()]);
+  return {
+    request,
+    trail: rows,
+    responder,
+    signature: signature([request], `${responder.state}/${rows.length}/${request.live_undo?.status ?? ''}`),
+  };
+}

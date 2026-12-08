@@ -9,7 +9,7 @@ import { errorJson, json } from '../../../lib/http';
 import { log } from '../../../lib/log';
 import { answer, body, enter } from '../../../lib/response-routes';
 import { reasonOk, RESPONSE_STATUSES } from '../../../lib/response-types';
-import { awaitingCount, createRequest, listRequests, parseCursor, responderState, signature } from '../../../lib/responses';
+import { createRequest, listView, parseCursor } from '../../../lib/responses';
 import { UUID_RE } from '../../../lib/schemas';
 
 const NAMESPACE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
@@ -66,11 +66,5 @@ export async function GET(request: Request): Promise<Response> {
     .strict()
     .safeParse(query);
   if (!parsed.success) return errorJson(400, 'bad_request', 'One of the filters is not valid');
-  return answer(async () => {
-    const ttl = responseSettings().RESPONSE_REQUEST_TTL_MINUTES;
-    const [list, responder, awaiting] = await Promise.all([listRequests(parsed.data, ttl), responderState(), awaitingCount(ttl)]);
-    // The list page shows the waiting requests too, whatever page or filter is shown.
-    const waiting = parsed.data.status || parsed.data.incident || parsed.data.before ? [] : (await listRequests({ status: 'awaiting_approval' }, ttl)).items;
-    return json({ ...list, responder, awaiting, signature: signature([...waiting, ...list.items], `${responder.state}/${awaiting}`) });
-  });
+  return answer(async () => json(await listView(parsed.data, responseSettings().RESPONSE_REQUEST_TTL_MINUTES)));
 }

@@ -41,7 +41,8 @@
     "users:disable": "npm run -s start -w @kubeshield/users -- disable",
     "k8s:responder-creds": "bash scripts/k8s-responder-creds.sh",
     "k8s:check-netpol": "bash scripts/k8s-check-netpol.sh",
-    "test:cluster": "vitest run -c vitest.cluster.config.ts"
+    "test:cluster": "vitest run -c vitest.cluster.config.ts",
+    "e2e:phase5": "bash scripts/e2e-phase5.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

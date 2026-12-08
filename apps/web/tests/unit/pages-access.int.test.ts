@@ -54,6 +54,9 @@ const PAGES: PageCase[] = [
   { name: 'incidents', path: '/app/incidents', load: () => import('../../app/app/incidents/page'), props: { searchParams: Promise.resolve({}) }, min: 'viewer' },
   { name: 'incident story', path: `/app/incidents/${KILL_CHAIN}`, load: () => import('../../app/app/incidents/[id]/page'), props: { params: Promise.resolve({ id: KILL_CHAIN }) }, min: 'viewer' },
   { name: 'process graph', path: `/app/incidents/${KILL_CHAIN}/graph`, load: () => import('../../app/app/incidents/[id]/graph/page'), props: { params: Promise.resolve({ id: KILL_CHAIN }), searchParams: Promise.resolve({}) }, min: 'viewer' },
+  { name: 'responses', path: '/app/responses', load: () => import('../../app/app/responses/page'), props: { searchParams: Promise.resolve({}) }, min: 'viewer' },
+  // The response page of an id nobody has: still the session check first, then 404.
+  { name: 'audit', path: '/app/audit', load: () => import('../../app/app/audit/page'), props: { searchParams: Promise.resolve({}) }, min: 'viewer' },
   { name: 'users (admin)', path: '/app/admin/users', load: () => import('../../app/app/admin/users/page'), min: 'admin' },
 ];
 

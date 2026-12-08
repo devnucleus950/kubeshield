@@ -15,6 +15,7 @@ import { api, ApiError } from '../../../lib/api-client';
 import { requirePageSession } from '../../../lib/auth/guard';
 import { requireRole } from '../../../lib/auth/roles';
 import { authSettings } from '../../../lib/config';
+import { awaitingFor } from '../../../lib/nav';
 import { listHeadline } from '../../../lib/format';
 import { FILTERS, filterFromParams, LIST_LIMIT, listHref, listSignature, selectedFromParams } from '../../../lib/list-query';
 import type { Incident, IncidentList, Stats } from '../../../lib/schemas';
@@ -55,7 +56,7 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <AppHeader variant="nav" active="incidents" showUsers={requireRole(session, 'admin')} right={<LiveStatus role={session.role} initialOk={!failure} />} />
+      <AppHeader variant="nav" active="incidents" showUsers={requireRole(session, 'admin')} awaiting={await awaitingFor(session)} right={<LiveStatus role={session.role} initialOk={!failure} />} />
       <main id="main" className={styles.page}>
         <IncidentsPoller query={pollQuery} signature={stats && list ? listSignature(list.items, stats) : 'error'} intervalMs={intervalMs} />
         <div className={styles.top}>

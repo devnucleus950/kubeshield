@@ -90,7 +90,7 @@ export default function Landing() {
 
         <footer className={styles.footer}>
           <span className={styles.footerName}>KubeShield</span>
-          <span>An open learning project. Watch, judge, connect and explain are built, with this dashboard to read them; safe responses are next.</span>
+          <span>An open learning project. Watch, judge, connect and explain are built, and so are responses that need a second person to approve them; real Falco is next.</span>
         </footer>
       </main>
     </>

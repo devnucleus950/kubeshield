@@ -42,7 +42,8 @@ describe('the landing page', () => {
     expect(t).toContain('See the demo');
     expect(t).toContain('Sign in');
     expect(t).toContain('From a raw event to a story a person can read.');
-    expect(t).toContain('safe responses are next');
+    expect(t).toContain('real Falco is next');
+    expect(t).not.toContain('responses are next');
     expect(t).not.toMatch(/dashboard (is|are) next/i);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();

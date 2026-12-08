@@ -6,6 +6,7 @@ import { UsersAdmin } from '../../../../components/UsersAdmin';
 import { requirePageRole } from '../../../../lib/auth/guard';
 import { listUsers } from '../../../../lib/auth/users';
 import { db } from '../../../../lib/db';
+import { awaitingFor } from '../../../../lib/nav';
 import styles from '../../../../components/UsersAdmin.module.css';
 
 export const metadata: Metadata = { title: 'Users' };
@@ -16,7 +17,7 @@ export default async function UsersPage() {
   const active = users.filter((u) => u.status === 'active').length;
   return (
     <>
-      <AppHeader variant="nav" active="users" showUsers />
+      <AppHeader variant="nav" active="users" showUsers awaiting={await awaitingFor(session)} />
       <main id="main" className={styles.page}>
         <p className="marker">01 / Users</p>
         <h1 className={styles.headline}>

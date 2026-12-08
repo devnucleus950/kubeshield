@@ -5,12 +5,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AppHeader } from '../../../../components/AppHeader';
+import { IncidentResponses } from '../../../../components/IncidentResponses';
 import { LoadError } from '../../../../components/LoadError';
+import { RespondPanel } from '../../../../components/RespondPanel';
 import { ScoreRuler } from '../../../../components/story/ScoreRuler';
 import { StoryTimeline } from '../../../../components/story/StoryTimeline';
 import { TextTree } from '../../../../components/story/TextTree';
 import { requirePageSession } from '../../../../lib/auth/guard';
+import { requireRole } from '../../../../lib/auth/roles';
+import { responseSettings } from '../../../../lib/config';
 import { loadIncident } from '../../../../lib/incident-page';
+import { incidentResponses } from '../../../../lib/responses';
 import { capitalise, shortId } from '../../../../lib/format';
 import { UUID_RE, type Incident } from '../../../../lib/schemas';
 import { riskFacts, storyTimeline, timeWindow } from '../../../../lib/story';
@@ -24,7 +29,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 export default async function IncidentStoryPage({ params }: { params: Params }) {
-  await requirePageSession();
+  const session = await requirePageSession();
   const loaded = await loadIncident((await params).id);
   const id = loaded.kind === 'ok' ? loaded.incident.id : loaded.id;
   const incident: Incident | null = loaded.kind === 'ok' ? loaded.incident : null;
@@ -65,6 +70,7 @@ export default async function IncidentStoryPage({ params }: { params: Params }) 
   const e = i.explanation;
   const critical = i.risk_band === 'critical';
   const graphHref = `/app/incidents/${i.id}/graph`;
+  const responses = await incidentResponses(i.id, responseSettings().RESPONSE_REQUEST_TTL_MINUTES).catch(() => null);
   const groups = storyTimeline(e.timeline, i.detections, i.process_tree.roots);
 
   return (
@@ -149,9 +155,8 @@ export default async function IncidentStoryPage({ params }: { params: Params }) 
                 <span className={styles.limitsWord}>Limits</span> {e.limits.join(' ')}
               </aside>
             ) : null}
-            <button type="button" className={styles.respond} disabled aria-disabled="true">
-              Respond · arrives in Phase 5
-            </button>
+            {requireRole(session, 'analyst') ? <RespondPanel incidentId={i.id} target={i.namespace && i.pod ? `${i.namespace}/${i.pod}` : null} /> : null}
+            <IncidentResponses data={responses} />
           </div>
         </div>
 

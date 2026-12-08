@@ -649,6 +649,17 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - (s10) GET /api/responses also returns the responder state, the awaiting count and a `signature`
   the pages poll. Paging cursor: `<requested_at ISO ms>_<id>`.
 - (s12.3, s12.11) services/responder/src/repo-rules.test.ts checks the import and child_process rules.
+- (s10) Screens: components/{RespondPanel,PlanView,RequestTrail,StatusBadge}.tsx as in section 6, plus
+  ResponderBanner, ResponseTable, DecisionActions, IncidentResponses, Poller and Responses.module.css.
+  Route and page share listView()/detailView() (lib/responses.ts), so their poll signatures agree.
+- (s10, s12.13) Reasons, notes and cluster messages go through visible(): control, zero-width and
+  bidirectional characters are shown as [U+XXXX], so text is literal and cannot reorder a line.
+- (s10) The list polls every INCIDENTS_POLL_SECONDS ("like the incidents list"), a request page every
+  RESPONSES_POLL_SECONDS and only while planning, approved or executing. The admin's waiting count
+  is read when a header page is rendered.
+- (s9) Landing footer now says responses are built and real Falco is next.
+- (s13) Phase 5 browser tests are apps/web/tests/e2e-phase5 with their own config (they need a real
+  responder); scripts/e2e-phase5.sh runs them.
 
 ## Phase 5 pitfalls
 - Never log a client-node error: `ApiException.message` includes response headers and bodies. k8s.ts
@@ -658,16 +669,20 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
   Phase 3 is still tracked in tools/migrate/src: migrate.* and roles.*.)
 - A pino default logger can block process.exit forever when the reader of its pipe has died (SIGTERM
   then does nothing). The responder logs through `pino.destination({ dest: 1, sync: true })`.
+- `a && b && c &` backgrounds the whole chain: that subshell keeps the caller's pipes open (a
+  Playwright execSync then never returns). Use separate statements before the `&`.
 - `timeout` in a pipeline signals the whole pipeline; use `--foreground` to signal only the program.
 
 ## Phase 5 commands
+- `npm run e2e:phase5`: the whole stack with a real responder on its own database, ports 4014/4114/3200,
+  test pods ks-e2e-* in payments (deleted at the end).
 - `npm run k8s:responder-creds`: applies k8s/responder/ and writes the responder kubeconfig (24 h
   token). Refuses unless the CURRENT context is kind-kubeshield.
 - `npm run k8s:check-netpol`: proves with traffic that the cluster enforces NetworkPolicy.
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-7 done.
+Phase 5: steps 1-8 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).

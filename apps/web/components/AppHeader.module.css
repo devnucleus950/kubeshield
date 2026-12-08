@@ -79,3 +79,11 @@
   align-items: center;
   gap: 12px;
 }
+
+.count {
+  margin-left: 6px;
+  border: 1px solid var(--info);
+  color: var(--info);
+  font-size: 11px;
+  padding: 0 5px;
+}

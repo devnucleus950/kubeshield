@@ -12,7 +12,7 @@ const firstCode = (src: string) =>
 
 describe('server-only boundaries', () => {
   it('server modules start with import "server-only"', () => {
-    const must = webFiles(['.ts']).filter((f) => /^lib\/(api-client|config|log|db|responses|response-routes)\.ts$|^lib\/auth\//.test(rel(f)));
+    const must = webFiles(['.ts']).filter((f) => /^lib\/(api-client|config|log|db|responses|response-routes|nav)\.ts$|^lib\/auth\//.test(rel(f)));
     expect(must.length).toBeGreaterThanOrEqual(3);
     for (const f of must) expect(firstCode(read(f)), rel(f)).toBe("import 'server-only';");
   });
