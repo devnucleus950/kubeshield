@@ -145,5 +145,8 @@ describe('the two objects', () => {
     const plan = isolatePlan(request, 'uid-1', true);
     expect(plan.objects.map((o) => o.body)).toEqual([isolationPolicy(request), quarantinePatch('uid-1', ID, true)]);
     expect(plan.steps.join(' ')).toContain(`Add the label kubeshield.io/quarantine=${ID}`);
+    // The approver is told what isolation does NOT do.
+    expect(plan.steps.join(' ')).toContain('A connection that is already open, such as a reverse shell, may keep working');
+    expect(plan.summary).toContain('Block new network connections');
   });
 });

@@ -660,6 +660,12 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - (s9) Landing footer now says responses are built and real Falco is next.
 - (s13) Phase 5 browser tests are apps/web/tests/e2e-phase5 with their own config (they need a real
   responder); scripts/e2e-phase5.sh runs them.
+- (s14 pitfall "existing connections") MEASURED on kindnet: connections open before isolation are
+  NOT cut, inbound or outbound (a reverse shell would survive); new ones are blocked. So the plan
+  text says "block new network connections" and warns about open ones, the Respond panel says so,
+  and the README states it. Health probes: 0 restarts, still Ready after 2 minutes.
+- (s13 drills) All 16 run by scripts/e2e-phase5.sh on 2026-12-08 and passed (drills 2, 3 and 16
+  partly in the browser tests). Drill 2's UI part and drill 16 are Playwright tests.
 
 ## Phase 5 pitfalls
 - Never log a client-node error: `ApiException.message` includes response headers and bodies. k8s.ts
@@ -682,7 +688,7 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-8 done.
+Phase 5: steps 1-9 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).

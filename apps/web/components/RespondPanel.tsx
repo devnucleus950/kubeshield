@@ -46,7 +46,7 @@ export function RespondPanel({ incidentId, target }: { incidentId: string; targe
             <label>
               <input type="radio" name="kind" value="isolate" checked={kind === 'isolate'} onChange={() => setKind('isolate')} />
               Isolate pod
-              <span className={styles.muted}>cut it off the network; it keeps running</span>
+              <span className={styles.muted}>block new connections (open ones may survive); it keeps running</span>
             </label>
           </fieldset>
           <p>

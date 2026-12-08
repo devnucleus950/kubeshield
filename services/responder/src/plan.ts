@@ -89,14 +89,19 @@ export interface ReadablePlan {
   objects: { title: string; body: unknown }[];
 }
 
+/** Measured on kind's default plugin: an established connection survives a new policy. */
+export const OPEN_CONNECTIONS_WARNING =
+  'Warning: only new connections are certain to be blocked. A connection that is already open, such as a reverse shell, may keep working (it depends on the network plugin).';
+
 export function isolatePlan(request: ResponseRow, uid: string, hasLabels: boolean): ReadablePlan {
   const target = `${request.target_namespace}/${request.target_pod}`;
   const name = policyName(request.id);
   return {
-    summary: `Cut pod ${target} off the network. It keeps running, so it can still be inspected.`,
+    summary: `Block new network connections to and from pod ${target}. It keeps running, so it can still be inspected.`,
     steps: [
       `Create NetworkPolicy ${name} in ${request.target_namespace}. It denies all traffic to and from pods carrying its label; no pod has it yet.`,
       `Add the label ${QUARANTINE_LABEL}=${request.id} to pod ${request.target_pod} (UID ${uid}). This switches the isolation on.`,
+      OPEN_CONNECTIONS_WARNING,
       'To undo: remove the label, then delete the NetworkPolicy.',
     ],
     objects: [
