@@ -4,7 +4,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { adminPool, req, sessionFrom, testUsers, useTestSettings, type TestUsers } from './auth-helpers';
 
-useTestSettings({ LOGIN_GLOBAL_MAX_FAILURES: '10000' });
+useTestSettings({ LOGIN_IP_MAX_FAILURES: '10000' });
 
 const route = await import('../../app/api/admin/users/route');
 const session = await import('../../app/api/session/route');

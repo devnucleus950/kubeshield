@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { adminPool, req, sessionFrom, testUsers, useTestSettings, type TestUsers } from './auth-helpers';
 import { fakeApi, fakeState, fixtures } from './fake-api';
 
-useTestSettings({ LOGIN_GLOBAL_MAX_FAILURES: '10000', INCIDENTS_POLL_SECONDS: '10' });
+useTestSettings({ LOGIN_IP_MAX_FAILURES: '10000', INCIDENTS_POLL_SECONDS: '10' });
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({

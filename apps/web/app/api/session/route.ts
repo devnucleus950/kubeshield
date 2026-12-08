@@ -3,7 +3,7 @@
 // Both are state changes: the Origin header must be exactly WEB_ORIGIN (403 otherwise).
 // Sign-in, in order (section 11):
 //   1. validate the body; lower-case the email
-//   2. rate limits (per email, and the global cap): refuse WITHOUT checking the password
+//   2. rate limits (per email, and per client address): refuse WITHOUT checking the password
 //   3. look up the user; with no user, still run Argon2 against a dummy hash
 //   4. verify; record the attempt; any failure -> the one generic message
 //   5. a disabled user with the right password -> the same generic message
@@ -18,9 +18,10 @@ import { errorJson, json } from '../../../lib/http';
 import { log } from '../../../lib/log';
 import { isSameOrigin } from '../../../lib/origin';
 import { PEER_HEADER } from '../../../lib/peer';
+import { clientAddress } from '../../../lib/client-ip';
 import { SIGN_IN_FAILED, tooManyAttempts } from '../../../lib/auth/messages';
 import { verifyPassword } from '../../../lib/auth/password';
-import { checkSignInLimit, cleanupIfDue, recordAttempt } from '../../../lib/auth/rate-limit';
+import { checkSignInLimit, cleanupIfDue, recordAttempt, warnIfManyFailures } from '../../../lib/auth/rate-limit';
 import {
   clearSessionCookie,
   createSession,
@@ -54,11 +55,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return errorJson(400, 'bad_request', SIGN_IN_FAILED);
   const email = parsed.data.email.trim().toLowerCase();
   const password = parsed.data.password;
-  const ip = request.headers.get(PEER_HEADER);
+  const ip = clientAddress(request.headers.get(PEER_HEADER), request.headers.get('x-forwarded-for'), cfg.WEB_TRUSTED_PROXIES);
 
   await cleanupIfDue(d, now).catch(() => undefined);
 
-  const limit = await checkSignInLimit(d, email, { maxFailures: s.LOGIN_MAX_FAILURES, globalMaxFailures: s.LOGIN_GLOBAL_MAX_FAILURES, windowMinutes: s.LOGIN_WINDOW_MINUTES }, now);
+  const limit = await checkSignInLimit(d, email, ip, { maxFailures: s.LOGIN_MAX_FAILURES, ipMaxFailures: s.LOGIN_IP_MAX_FAILURES, windowMinutes: s.LOGIN_WINDOW_MINUTES }, now);
   if (!limit.ok) {
     log.warn({ outcome: 'rate_limited', retry_minutes: limit.retryMinutes }, 'sign-in refused');
     return json({ error: { code: 'too_many_attempts', message: tooManyAttempts(limit.retryMinutes), retry_after_minutes: limit.retryMinutes } }, 429, {
@@ -76,6 +77,7 @@ export async function POST(request: Request): Promise<Response> {
   await recordAttempt(d, { email, ip, succeeded, now });
 
   if (!succeeded || !user) {
+    await warnIfManyFailures(d, s.LOGIN_GLOBAL_WARN_FAILURES, s.LOGIN_WINDOW_MINUTES, now);
     log.info({ outcome: 'failed' }, 'sign-in failed');
     return errorJson(401, 'sign_in_failed', SIGN_IN_FAILED);
   }

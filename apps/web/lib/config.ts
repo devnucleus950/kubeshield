@@ -37,8 +37,9 @@ const authSchema = z.object({
   SESSION_IDLE_MINUTES: positive.default(120),
   LOGIN_MAX_FAILURES: positive.max(100).default(5),
   LOGIN_WINDOW_MINUTES: positive.max(24 * 60).default(15),
-  // One cap for all emails together (no trustworthy per-client IP without a trusted proxy).
-  LOGIN_GLOBAL_MAX_FAILURES: positive.max(10_000).default(20),
+  LOGIN_IP_MAX_FAILURES: positive.max(10_000).default(20),
+  // Failures across ALL emails that log a warning. It never refuses anyone.
+  LOGIN_GLOBAL_WARN_FAILURES: positive.max(100_000).default(200),
   INCIDENTS_POLL_SECONDS: positive.max(3600).default(10),
 });
 export type AuthSettings = z.infer<typeof authSchema>;

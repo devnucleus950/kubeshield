@@ -9,7 +9,7 @@ import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { adminPool, req, sessionFrom, testUsers, useTestSettings, type TestUsers } from './auth-helpers';
 
-useTestSettings({ LOGIN_MAX_FAILURES: '5', LOGIN_WINDOW_MINUTES: '15', LOGIN_GLOBAL_MAX_FAILURES: '20', SESSION_TTL_HOURS: '12', SESSION_IDLE_MINUTES: '120' });
+useTestSettings({ LOGIN_MAX_FAILURES: '5', LOGIN_WINDOW_MINUTES: '15', LOGIN_IP_MAX_FAILURES: '20', LOGIN_GLOBAL_WARN_FAILURES: '25', WEB_TRUSTED_PROXIES: '10.9.9.9', SESSION_TTL_HOURS: '12', SESSION_IDLE_MINUTES: '120' });
 
 const session = await import('../../app/api/session/route');
 const password = await import('../../app/api/password/route');
@@ -208,15 +208,53 @@ describe('lockout (section 11 step 2, drill 1)', () => {
     expect((await signIn(users.email('ida'), PW)).status).toBe(200);
   });
 
-  it('the global cap: 20 failures across any emails in the window refuse everyone until it passes', async () => {
+  it('per address (drill 13): the 21st attempt from one address is refused, a second address still works', async () => {
     freshTime();
     await users.make('jo', 'viewer');
-    for (let i = 0; i < 20; i++) expect((await signIn(users.email(`spray${i}`), 'some password')).status).toBe(401);
-    const r = await signIn(users.email('jo'), PW);
-    expect(r.status).toBe(429);
-    expect((await r.json()).error.message).toMatch(/^Too many attempts\. Try again in \d+ minutes?\.$/);
+    for (let i = 0; i < 20; i++) expect((await signIn(users.email(`spray${i}`), 'some password', { peer: '127.0.0.1' })).status).toBe(401);
+    const refused = await signIn(users.email('jo'), PW, { peer: '127.0.0.1' });
+    expect(refused.status).toBe(429);
+    expect((await refused.json()).error.message).toBe('Too many attempts. Try again in 15 minutes.');
+    expect((await signIn(users.email('jo'), PW, { peer: '::ffff:127.0.0.1' })).status).toBe(429); // same address, mapped form
+    expect((await signIn(users.email('jo'), PW, { peer: '127.0.0.2' })).status).toBe(200);
     advance(15 * 60_000 + 1000);
-    expect((await signIn(users.email('jo'), PW)).status).toBe(200);
+    expect((await signIn(users.email('jo'), PW, { peer: '127.0.0.1' })).status).toBe(200);
+  });
+
+  it('a success from the address does not reset its count', async () => {
+    freshTime();
+    await users.make('kay', 'viewer');
+    for (let i = 0; i < 19; i++) await signIn(users.email(`g${i}`), 'some password', { peer: '127.0.0.3' });
+    expect((await signIn(users.email('kay'), PW, { peer: '127.0.0.3' })).status).toBe(200);
+    expect((await signIn(users.email('g19'), 'some password', { peer: '127.0.0.3' })).status).toBe(401);
+    expect((await signIn(users.email('kay'), PW, { peer: '127.0.0.3' })).status).toBe(429);
+  });
+
+  it('all emails together only warns: 30 failures from many addresses block nobody', async () => {
+    freshTime();
+    await users.make('lee', 'viewer');
+    logs = [];
+    for (let i = 0; i < 30; i++) expect((await signIn(users.email(`w${i}`), 'some password', { peer: `10.0.1.${i + 1}` })).status).toBe(401);
+    const warnings = logs.filter((l) => l.includes('many_failed_sign_ins'));
+    expect(warnings).toHaveLength(6); // failures 25 to 30
+    expect(warnings[0]).toContain('nobody is blocked');
+    expect((await signIn(users.email('lee'), PW, { peer: '10.0.2.1' })).status).toBe(200);
+  });
+
+  it('X-Forwarded-For is ignored from an untrusted address and believed from a trusted proxy', async () => {
+    freshTime();
+    await users.make('mo', 'viewer');
+    const from = (email: string, peer: string, forwarded: string) =>
+      session.POST(req('/api/session', { method: 'POST', body: { email, password: 'some password' }, peer, headers: { 'x-forwarded-for': forwarded } }));
+    // Untrusted: a different forged address every time changes nothing.
+    for (let i = 0; i < 20; i++) expect((await from(users.email(`f${i}`), '10.1.1.1', `203.0.113.${i + 1}`)).status).toBe(401);
+    expect((await from(users.email('f20'), '10.1.1.1', '198.51.100.1')).status).toBe(429);
+    const stored = await admin.query('SELECT DISTINCT ip FROM login_attempts WHERE email = $1', [users.email('f0')]);
+    expect(stored.rows).toEqual([{ ip: '10.1.1.1' }]);
+    // Trusted proxy: the address it reports is the one counted.
+    expect((await from(users.email('mo'), '10.9.9.9', '1.2.3.4, 203.0.113.77')).status).toBe(401);
+    const viaProxy = await admin.query('SELECT ip FROM login_attempts WHERE email = $1', [users.email('mo')]);
+    expect(viaProxy.rows).toEqual([{ ip: '203.0.113.77' }]);
   });
 });
 

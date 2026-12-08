@@ -1,9 +1,8 @@
 # KubeShield
 
-Kubernetes runtime security platform. Building in phases. Phases 1 to 3
-are finished (specs: docs/phase1.md, docs/phase2.md, docs/phase3.md). The current
-spec is docs/phase4.md (reference screenshots in docs/images/). Read it before
-starting work. The briefs are local only and never committed. Notes about the
+Kubernetes runtime security platform. Building in phases. Phases 1 to 4
+are finished (specs: docs/phase1.md to docs/phase4.md). The current spec is
+docs/phase5.md (diagrams in docs/images/phase5-*.png). Read it before starting work. The briefs are local only and never committed. Notes about the
 developer live in CLAUDE.local.md (git-ignored).
 
 ## Environment
@@ -13,7 +12,8 @@ of docs/phase1.md still applies too. Everything else in the spec applies
 unchanged, except the decisions recorded below.
 
 ## Rules
-- Work ONE step at a time from section 7 of docs/phase2.md.
+- Work through section 7 of the CURRENT spec (docs/phase5.md), in order. How far to go
+  in one run is said under that phase's "run mode" below; without one, ONE step at a time.
 - Before each step, explain the new concept in 3 to 5 plain sentences.
 - Write only that step's files. Run its checkpoint and show real output.
 - One git commit per step, then STOP and wait for me to say continue.
@@ -23,7 +23,8 @@ unchanged, except the decisions recorded below.
   a one-line plain explanation of what it is for.
 - Ask before adding any dependency not listed in section 4 of the spec,
   and before installing anything on this machine. Say so before any sudo.
-- Follow the security rules in section 14 of docs/phase2.md exactly. Never
+- Follow the security rules in section 14 of docs/phase2.md and section 12 of
+  docs/phase5.md exactly. Never
   read, print or store pod env vars, args, commands or secrets.
 - Every kubectl and kind command uses --context kind-kubeshield. Never run
   anything against another cluster.
@@ -563,7 +564,45 @@ Migrations: 006_incidents, 007_detection_outcomes (+ queue and pod_uid indexes),
   `server-only` aliased to an empty stub in vitest only). Component tests use
   `// @vitest-environment jsdom` per file.
 
+## Phase 5 run mode (2026-12-08)
+The whole phase (steps 1 to 10 of section 7 of docs/phase5.md) is built in one run: after each step
+run its checks and the full suite, make one commit, update this file, go straight on. Stop only for
+the conditions in the brief's kickoff (section 15). Commits carry no attribution lines.
+
+## Phase 5 overrides of the brief (agreed with the developer in preflight, 2026-12-08)
+- (s13 drill 5) A Deployment's replacement pod gets a new NAME, so it can only give `pod_not_found`.
+  Test both: a standalone pod recreated under the same name gives `pod_replaced`; a Deployment
+  pod gives `pod_not_found`.
+- (s12.3) The read-only watcher already imports `@kubernetes/client-node`. The grep test allows the
+  watcher files by EXACT path (no pattern) plus services/responder/src/k8s.ts.
+- (s12.11) The `child_process` ban applies to non-test code (two Phase 4 browser specs use it).
+- (s9) Resume after a crash: this request's own label and policy count as work already done, but
+  only if the pod UID still matches and the existing policy has exactly the expected spec. The
+  approval age is checked only when execution first starts. A request is never reported `failed`
+  or `simulated` while its pod still carries this request's label.
+- (s8 grants) `ks_web` gets NO insert on response_audit: only the database trigger writes status
+  rows. `ks_responder` may insert only `k8s_call` rows, enforced by a database trigger.
+- (s8) The database cannot read .env: the responder passes the expiry limit in the same
+  transaction, the database stamps requested_at and decided_at itself, and the approve route also
+  refuses an expired request.
+- (s12.1) Limit, to be stated plainly in the README: a taken-over WEB SERVER can still request as
+  one person and approve as another (it names the actor and can create users). The database stops
+  bugs, not a takeover.
+
+## Phase 5 decisions
+- (preflight) kind's own network plugin (kindnet) enforces NetworkPolicy; no Calico.
+- (preflight) ServiceAccount namespace kubeshield-system; RESPONSE_NAMESPACES default
+  payments,batch,platform,legacy. Test images: busybox:1.38.0 (already on the worker node).
+- (s2) `LOGIN_GLOBAL_MAX_FAILURES` is gone; `LOGIN_IP_MAX_FAILURES` (20),
+  `LOGIN_GLOBAL_WARN_FAILURES` (200) and `WEB_TRUSTED_PROXIES` (IP addresses, no ranges) replace it.
+  A success does not reset an address's count. From a trusted proxy the client is the right-most
+  X-Forwarded-For entry that is not itself a trusted proxy.
+- (s2) Light --ok is #38704E, so the Phase 4 rule "--ok only on panels" is obsolete: its test was
+  replaced by "every text token on --bg and --panel" plus "no other token is used as text".
+- (s2) test/global-setup.ts fails the run if the tests leave a new user in kubeshield_test.
+
 ## Progress
+Phase 5: step 1 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).

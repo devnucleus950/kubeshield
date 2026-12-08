@@ -8,7 +8,7 @@ import { withDatabase } from '../packages/shared/src/config.js';
 
 export const TEST_DB = 'kubeshield_test';
 
-export default async function setup(): Promise<void> {
+export default async function setup(): Promise<(() => Promise<void>) | void> {
   const devUrl = process.env.DATABASE_URL;
   if (process.env.KS_UNIT_ONLY || !devUrl) return;
 
@@ -28,4 +28,25 @@ export default async function setup(): Promise<void> {
   await migrate(withDatabase(devUrl, TEST_DB));
   // The Phase 3 roles are server-wide; make sure they can log in with the .env passwords.
   await syncRolePasswords(devUrl);
+
+  // Tests that create users must remove them again: compare the accounts before and after.
+  const testUrl = withDatabase(devUrl, TEST_DB);
+  const before = await userEmails(testUrl);
+  return async () => {
+    const left = (await userEmails(testUrl)).filter((e) => !before.includes(e));
+    if (left.length) {
+      process.exitCode = 1;
+      console.error(`[test teardown] FAIL: the tests left ${left.length} user(s) behind in ${TEST_DB}`);
+    }
+  };
+}
+
+async function userEmails(url: string): Promise<string[]> {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    return (await client.query<{ email: string }>('SELECT email FROM users')).rows.map((r) => r.email);
+  } finally {
+    await client.end();
+  }
 }

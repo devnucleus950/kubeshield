@@ -99,9 +99,8 @@ describe('contrast of every text pairing, both themes (section 8 rule 7)', () =>
   for (const [name, t] of Object.entries(themes)) {
     it(`${name}: text, muted, info, ok and signal-text on bg and panel; on-signal on signal; text on the highlighted row`, () => {
       const results: string[] = [];
-      // --ok is text only on panels (light --ok on --bg is 4.37:1: see the test below).
       for (const fg of ['text', 'muted', 'info', 'ok', 'signal-text']) {
-        for (const bg of fg === 'ok' ? ['panel'] : ['bg', 'panel']) {
+        for (const bg of ['bg', 'panel']) {
           const r = ratio(hex(t[fg]!), hex(t[bg]!));
           if (r < 4.5) results.push(`--${fg} on --${bg}: ${r.toFixed(2)}`);
         }
@@ -119,17 +118,11 @@ describe('contrast of every text pairing, both themes (section 8 rule 7)', () =>
   }
 });
 
-describe('--ok as a text colour', () => {
-  it('appears only in the two panel places (stat tile number, users table status)', () => {
-    const uses: string[] = [];
-    for (const f of webFiles(['.css'])) {
-      const r = rel(f);
-      read(f)
-        .split('\n')
-        .forEach((line) => {
-          if (/(^|[^-])color:\s*var\(--ok\)/.test(line)) uses.push(r);
-        });
-    }
-    expect(uses.sort()).toEqual(['components/UsersAdmin.module.css', 'components/incidents/Incidents.module.css']);
+describe('contrast: the lists above are complete', () => {
+  it('every token used as a text colour anywhere in the app is one that is checked', () => {
+    const used = new Set<string>();
+    for (const f of webFiles(['.css'])) for (const m of read(f).matchAll(/(?<![-a-z])color:\s*var\(--([a-z-]+)\)/g)) used.add(m[1]!);
+    // on-signal is checked against --signal; --bg is used as text only on a --text fill (same pair, reversed).
+    expect([...used].filter((t) => !['text', 'muted', 'info', 'ok', 'signal-text', 'on-signal', 'bg'].includes(t))).toEqual([]);
   });
 });

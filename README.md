@@ -316,7 +316,8 @@ them). Only admins see the users page; to everyone else it does not exist (404).
 Passwords: 12 to 128 characters, not one of 20 very common ones; stored with Argon2id.
 Sessions: a random token in an HttpOnly, SameSite=Lax cookie (only its SHA-256 is stored), ending
 after 12 hours, or 2 hours without activity, or at sign-out. Five wrong passwords for one email
-lock it for 15 minutes; 20 failures across all emails within that window pause sign-in for everyone.
+lock it for 15 minutes, and 20 failures from one client address within that window refuse that
+address. Failures across all emails only log a warning (at 200), so one person cannot lock everyone out.
 
 ### Security notes
 
@@ -331,11 +332,10 @@ lock it for 15 minutes; 20 failures across all emails within that window pause s
   location. Text from the evidence (command lines, pod names) is always rendered as text.
 - The `Secure` cookie flag is set only when `WEB_ORIGIN` is `https://`: over plain HTTP on
   127.0.0.1 a browser would drop a Secure cookie and sign-in would silently fail.
-- **A public deployment needs a trusted reverse proxy.** On one machine every visitor is
-  127.0.0.1, so the sign-in limit "per IP" is one global cap across all emails, and the address
-  stored for sign-in attempts is the TCP peer. Behind a proxy you would serve HTTPS, set
-  `WEB_ORIGIN` to the public origin, and take the client address from that proxy (never from a
-  header the client can set).
+- **A public deployment needs a trusted reverse proxy.** Behind one you would serve HTTPS, set
+  `WEB_ORIGIN` to the public origin, and list the proxy's address in `WEB_TRUSTED_PROXIES`.
+  Only then is its `X-Forwarded-For` header believed; from any other address it is ignored. On
+  one machine every visitor is 127.0.0.1 and shares one per-address limit.
 
 ## Detection rules
 
@@ -508,7 +508,9 @@ safe local defaults, and `.env` (git-ignored) is loaded with Node's `--env-file`
 | `WEB_API_URL` | `http://127.0.0.1:4100` | web app's server (where it finds the read API) |
 | `SESSION_TTL_HOURS`, `SESSION_IDLE_MINUTES` | `12`, `120` | web app (absolute and idle session expiry) |
 | `LOGIN_MAX_FAILURES`, `LOGIN_WINDOW_MINUTES` | `5`, `15` | web app (per-email lockout; the window is also its length) |
-| `LOGIN_GLOBAL_MAX_FAILURES` | `20` | web app (one cap across all emails, in place of a per-IP limit) |
+| `LOGIN_IP_MAX_FAILURES` | `20` | web app (failures from one client address per window) |
+| `LOGIN_GLOBAL_WARN_FAILURES` | `200` | web app (failures across all emails that log a warning; blocks nobody) |
+| `WEB_TRUSTED_PROXIES` | empty | web app (proxy addresses whose `X-Forwarded-For` is believed) |
 | `INCIDENTS_POLL_SECONDS` | `10` | web app (incidents page refresh; paused while the tab is hidden) |
 | `LOG_LEVEL` | `info` | all |
 

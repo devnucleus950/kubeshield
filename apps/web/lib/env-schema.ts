@@ -1,7 +1,9 @@
 // The web app's settings, checked with zod. Pure: no secrets are read here, and
 // nothing imports `server-only`, so the custom server (plain Node) can use it too.
 // lib/config.ts wraps it for the app's server code.
+import { isIP } from 'node:net';
 import { z } from 'zod';
+import { normaliseIp } from './client-ip';
 
 const port = z.coerce.number().int().min(1).max(65_535);
 const positiveInt = z.coerce.number().int().positive();
@@ -16,6 +18,12 @@ export const webEnvSchema = z.object({
     .url()
     .default('http://127.0.0.1:3000')
     .refine((u) => URL.canParse(u) && new URL(u).origin === u, 'must be an origin only, like http://127.0.0.1:3000 (no path, no trailing slash)'),
+  // Proxy addresses whose X-Forwarded-For is believed, comma separated. Empty: believe none.
+  WEB_TRUSTED_PROXIES: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((x) => x.trim()).filter(Boolean).map(normaliseIp))
+    .refine((list) => list.every((ip) => isIP(ip) !== 0), 'must be IP addresses separated by commas (no ranges, no names)'),
 });
 
 export type WebEnv = z.infer<typeof webEnvSchema>;
