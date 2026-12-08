@@ -615,6 +615,23 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
   plan_error is jsonb {code, message}. dry_run needs `passed: true` (alert: passed and skipped).
 - (s6) Shared words and the responder's settings schema are in packages/shared (responses.ts).
 - (s13) tools/migrate/src/responses-testdb.ts is the Phase 5 test fixture (legal moves only).
+- (s9, s11) Responder shape: claimed_at is a lease (its exact text is the claim's proof), renewed
+  before every cluster call; planning and executing rows older than RESPONDER_STALE_EXECUTING_SECONDS
+  are taken over. The heartbeat has its own timer. Without a verified cluster identity only alerts
+  run; the identity is re-checked whenever the kubeconfig file changes. If the cluster cannot be
+  asked, a planning row stays in planning.
+- (s6) Tests live in services/responder/src (Phase 3 convention), cluster tests in cluster-tests/.
+  The fake cluster for tests is src/testing.ts.
+
+## Phase 5 pitfalls
+- Never log a client-node error: `ApiException.message` includes response headers and bodies. k8s.ts
+  reduces every error to status and the API's message.
+- `import` of another package's source by relative path makes `tsc -b` emit .js files next to the
+  sources; export it from the package and add a project reference. (Old build output committed in
+  Phase 3 is still tracked in tools/migrate/src: migrate.* and roles.*.)
+- A pino default logger can block process.exit forever when the reader of its pipe has died (SIGTERM
+  then does nothing). The responder logs through `pino.destination({ dest: 1, sync: true })`.
+- `timeout` in a pipeline signals the whole pipeline; use `--foreground` to signal only the program.
 
 ## Phase 5 commands
 - `npm run k8s:responder-creds`: applies k8s/responder/ and writes the responder kubeconfig (24 h
@@ -623,7 +640,7 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-3 done.
+Phase 5: steps 1-4 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).

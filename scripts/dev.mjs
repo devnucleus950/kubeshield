@@ -36,6 +36,14 @@ if (process.env.CORRELATOR_DATABASE_URL) {
   console.warn('[dev] correlator skipped: CORRELATOR_DATABASE_URL is not set. Run npm run env:init, then npm run db:migrate.');
 }
 
+// Phase 5: the responder needs its database role and its OWN kubeconfig (npm run k8s:responder-creds).
+const responderKubeconfig = path.resolve(process.env.RESPONDER_KUBECONFIG || '.kube/kubeshield-responder.kubeconfig');
+if (process.env.RESPONDER_DATABASE_URL && existsSync(responderKubeconfig)) {
+  services.push({ name: 'responder', entry: 'services/responder/src/main.ts' });
+} else {
+  console.warn('[dev] responder skipped: run npm run env:init, npm run db:migrate and npm run k8s:responder-creds. Requests will wait.');
+}
+
 // Phase 3: the read API connects as ks_api and needs its key (both from npm run env:init).
 if (process.env.API_DATABASE_URL && process.env.API_READ_KEY) {
   services.push({ name: 'api', entry: 'services/api/src/main.ts' });
