@@ -13,10 +13,14 @@ A Kubernetes runtime security platform, built in phases.
   groups each pod's detections into sessions of activity, rebuilds the process tree behind
   them, scores the whole incident with a breakdown that adds up, and writes a plain-language
   explanation. A small read-only API and new `inspect` views show the result.
-- **Phase 4** (this version) adds the **dashboard**: a Next.js web app with sign-in and
+- **Phase 4** adds the **dashboard**: a Next.js web app with sign-in and
   roles that shows the incidents, each one as a story (score ruler, timeline, what to check)
   and as a process graph, in a dark and a light theme. The browser only ever talks to the
   web app; the web app's server reads the Phase 3 API with the key, which never leaves it.
+- **Phase 5** (this version) adds **responses**: from an incident an analyst can ask for an
+  *alert* or to *isolate the pod*, a second person approves, and a separate **responder**
+  process carries it out with its own narrowly limited Kubernetes identity. Every step is in
+  an append-only audit trail. Nothing changes the cluster unless you switch execution on.
 
 ```
  simulator ──HTTP──▶ ingest API ──XADD──▶ Redis Stream ──▶ worker ──────────────▶ Postgres
@@ -294,6 +298,8 @@ refuses while a correlator is running, then replaces all incident tables in one 
 | `/app/incidents` | signed in | Four tiles, the incident table with stage squares, filters in the URL (`?status=open`, `?min_score=50`), a preview of the selected row; refreshes itself |
 | `/app/incidents/<id>` | signed in | The story: risk block, a score ruler whose parts add up to the score, the timeline, one paragraph, what to check, limits and the text tree |
 | `/app/incidents/<id>/graph` | signed in | The process tree as a graph (Tab moves between processes, Enter shows one), the selected process, a timeline to scale; "show as text" for screen readers |
+| `/app/responses`, `/app/responses/<id>` | signed in | Requests waiting for approval, then recent ones; one request with its plan, dry run, decision and trail |
+| `/app/audit` | signed in | The append-only trail, newest first, filtered by event or request |
 | `/app/admin/users` | admin | Add people (with a one-time password), change roles, disable, enable, sign out everywhere. Every change is audited |
 | `/change-password` | signed in | Change your password (forced after a one-time password) |
 
@@ -309,9 +315,9 @@ npm run users:list
 npm run users:disable -- --email vic@example.com                          # also ends their sessions
 ```
 
-Roles are `viewer`, `analyst` and `admin`. In Phase 4 viewers and analysts see the same
-screens; the difference is kept for Phase 5 (analysts will request responses, admins approve
-them). Only admins see the users page; to everyone else it does not exist (404).
+Roles are `viewer`, `analyst` and `admin`. Viewers read everything. Analysts can also request
+responses. Admins can also approve or reject them (never their own) and manage users; to
+everyone else the users page does not exist (404).
 
 Passwords: 12 to 128 characters, not one of 20 very common ones; stored with Argon2id.
 Sessions: a random token in an HttpOnly, SameSite=Lax cookie (only its SHA-256 is stored), ending
@@ -336,6 +342,133 @@ address. Failures across all emails only log a warning (at 200), so one person c
   `WEB_ORIGIN` to the public origin, and list the proxy's address in `WEB_TRUSTED_PROXIES`.
   Only then is its `X-Forwarded-For` header believed; from any other address it is ignored. On
   one machine every visitor is 127.0.0.1 and shares one per-address limit.
+
+## Responses (Phase 5)
+
+```
+ browser ──▶ web app ──writes request rows only──▶ Postgres ◀──claims rows── responder ──▶ Kubernetes API
+             (roles, Origin check,                 response_requests,          (plan, dry run,   (label a pod,
+              no cluster credentials)              response_audit,             re-check, the     manage NetworkPolicies,
+                                                   triggers enforce moves      safety switch)    four namespaces only)
+```
+
+### Set it up
+
+```bash
+npm run env:init && npm run db:migrate   # adds the ks_responder role
+npm run k8s:up
+npm run k8s:responder-creds              # the responder's identity and a 24 h token
+npm run k8s:check-netpol                 # proves with real traffic that this cluster enforces NetworkPolicy
+npm run dev                              # now also starts the responder
+```
+
+`k8s:responder-creds` refuses unless your current kubectl context is `kind-kubeshield`. It
+applies `k8s/responder/` and writes `.kube/kubeshield-responder.kubeconfig` (mode 600,
+git-ignored), the responder's **only** cluster credential. After 24 hours the responder logs
+`cluster token expired: run npm run k8s:responder-creds`, keeps retrying, and picks the new
+file up without a restart.
+
+Never skip `k8s:check-netpol` on a new cluster: some network plugins accept a NetworkPolicy
+and ignore it, which would make "isolate" look successful while blocking nothing.
+
+### The two actions
+
+| Action | What it does | Undo |
+| --- | --- | --- |
+| **Alert** | Marks the incident as acknowledged by the two people. No cluster change, so it runs even with execution off | none |
+| **Isolate pod** (blocks *new* connections; see the warning below) | Creates a deny-all NetworkPolicy `ks-isolate-<request id>`, then adds the label `kubeshield.io/quarantine=<request id>` to the pod. The pod keeps running and can still be inspected | removes the label, then deletes the policy |
+
+There is no "terminate": it destroys evidence and cannot be undone.
+
+> **Isolation does not cut connections that are already open.** On this project's kind cluster,
+> a connection the pod had opened before isolation (a reverse shell would be one) kept sending
+> data afterwards. Only new connections were blocked. See "What isolation did on this
+> cluster" below, and do not treat "isolated" as "contained".
+
+### The safety switch
+
+`RESPONSE_EXECUTE` is `false` unless it is exactly `true`. While it is off the responder runs
+every check and applies nothing: an approved isolation ends as **simulated**. Every request
+page says which state the responder is in. To really isolate, set `RESPONSE_EXECUTE=true` in
+`.env` and restart.
+
+### The flow, with two accounts
+
+1. Sign in as an **analyst**, open an incident, press **Respond**, choose *Isolate pod*, give a
+   reason (10 to 500 characters). The browser sends only the incident, the action and the
+   reason; the server works out which pod that is.
+2. Within seconds the request shows the **plan** (plain words, then the exact objects) and the
+   cluster's own **dry run** of both calls. It is refused as *invalid* when the pod is gone,
+   replaced, finished, on the host network, already isolated, outside the allowed namespaces,
+   or when another NetworkPolicy would keep traffic flowing.
+3. Sign in as an **admin** (a different person), open *responses*, read the plan, press
+   **Approve** and type the pod name.
+4. The responder checks everything again and acts, or does nothing and says why.
+5. To reconnect the pod, the analyst presses **Request undo**; an admin approves that too.
+6. *Audit* shows who asked, who approved, every Kubernetes call and its result.
+
+Requests expire if not approved within 30 minutes, or approved but not started within 5.
+
+Statuses: planning, awaiting approval, approved, executing, then done, simulated, failed,
+invalid, rejected, cancelled or expired. The database allows only the moves between them
+that the right role may make.
+
+### Emergency stop and manual undo
+
+**Stop the responder process** (Ctrl+C on `npm run dev`, or `SIGTERM`). Nothing else can
+change the cluster. It stops claiming, finishes the request in hand (at most 20 s) and
+exits; anything left in *executing* is safely resumed at the next start. A resumed request
+is carried out whenever the responder returns, however long that takes: the age of the
+approval is only checked when execution first starts (everything else is checked again).
+
+If KubeShield itself is down, undo an isolation by hand:
+
+```bash
+kubectl label pod <pod> -n <namespace> kubeshield.io/quarantine-   # the trailing "-" removes the label
+kubectl delete networkpolicy ks-isolate-<request id> -n <namespace>
+```
+
+The first command ends the isolation at once (the policy then selects nothing). The second
+removes the unused policy. Both names are in the request's plan.
+
+### What protects the cluster, and what does not
+
+1. A second person must approve, and the database enforces it (a constraint and a trigger).
+2. Execution is off by default.
+3. Only the namespaces in `RESPONSE_NAMESPACES` are touched, and RBAC exists only there;
+   system namespaces are refused at startup.
+4. The responder's identity can get and patch pods and manage NetworkPolicies. It cannot
+   delete pods, exec into them or read secrets, and it refuses to start with an identity
+   that has more (or less) than that.
+5. Everything is re-checked against the live cluster right before acting.
+
+**Limits, stated plainly:**
+
+- **A taken-over web server defeats the two-person rule.** The web app tells the database
+  who is acting, and it can create users. Someone who controls that server could request as
+  one person and approve as another. The database rules stop bugs and a single account, not
+  a takeover. What they still could not do: act outside the allowed namespaces, or do
+  anything beyond isolating pods and undoing it. Closing this would need approvals signed
+  outside the web app.
+- **The audit is append-only for the application, not tamper-proof.** Neither app role can
+  change or delete a row; a database superuser can. Hash-chained rows are future work.
+- NetworkPolicy cannot isolate a pod that uses the host network, and traffic between a pod
+  and its own node is always allowed.
+
+### What isolation did on this cluster
+
+Measured by `npm run e2e:phase5` on kind with its default network plugin (kindnet). Other
+plugins may differ, so check yours.
+
+- **New connections:** blocked in both directions.
+- **Connections already open:** **not cut.** A connection opened into the pod kept echoing, and
+  a connection the pod itself had opened outwards kept delivering data, for as long as they
+  were watched (10 seconds, starting a few seconds after the policy applied). NetworkPolicy
+  cannot close them. To end such a session today you would have to stop the process or delete
+  the pod by hand, which KubeShield deliberately does not do yet.
+- **Health probes:** unaffected. After two minutes isolated, a pod with HTTP liveness and
+  readiness probes had 0 restarts and was still Ready (traffic from its own node is allowed).
+- **`kubectl exec`** into the isolated pod still works, so it can be inspected.
 
 ## Detection rules
 
@@ -511,20 +644,31 @@ safe local defaults, and `.env` (git-ignored) is loaded with Node's `--env-file`
 | `LOGIN_IP_MAX_FAILURES` | `20` | web app (failures from one client address per window) |
 | `LOGIN_GLOBAL_WARN_FAILURES` | `200` | web app (failures across all emails that log a warning; blocks nobody) |
 | `WEB_TRUSTED_PROXIES` | empty | web app (proxy addresses whose `X-Forwarded-For` is believed) |
-| `INCIDENTS_POLL_SECONDS` | `10` | web app (incidents page refresh; paused while the tab is hidden) |
+| `INCIDENTS_POLL_SECONDS` | `10` | web app (incidents and responses lists; paused while the tab is hidden) |
+| `RESPONSES_POLL_SECONDS` | `3` | web app (an open request page, while the request is moving) |
+| `RESPONSE_REQUEST_TTL_MINUTES` | `30` | responder, web app (unapproved requests expire) |
+| `RESPONSE_APPROVED_MAX_AGE_MINUTES` | `5` | responder (an approval not started expires) |
+| `RESPONDER_DATABASE_URL` | `postgres://ks_responder:<generated>@127.0.0.1:5433/kubeshield` | responder |
+| `RESPONDER_KUBECONFIG` | `.kube/kubeshield-responder.kubeconfig` | responder (its only cluster credential) |
+| `RESPONSE_EXECUTE` | `false` | responder (safety switch; only `true` applies anything) |
+| `RESPONSE_NAMESPACES` | `payments,batch,platform,legacy` | responder (must match the RoleBindings) |
+| `RESPONDER_POLL_MS`, `RESPONDER_STALE_EXECUTING_SECONDS` | `2000`, `60` | responder |
 | `LOG_LEVEL` | `info` | all |
 
 Postgres is on host port **5433** (not 5432) so it never clashes with a Postgres installed
 on your machine. Redis, Postgres, ingest, the read API and the kind API server listen on
 `127.0.0.1` only. `npm run db:migrate` also creates the `ks_correlator`, `ks_api` and `ks_web`
-roles and sets their passwords from the URLs above. `ks_web` can touch only the four sign-in
-tables; it cannot read events, detections or incidents (the web app reads those through the API).
+and `ks_responder` roles and sets their passwords from the URLs above. `ks_web` can touch only
+the sign-in tables and the response tables (it creates requests and records decisions; it
+cannot write the audit). It cannot read events, detections or incidents (the web app reads
+those through the API). `ks_responder` reads and updates requests, adds only Kubernetes-call
+rows to the audit, and sees nothing of users but id, role and status.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Ingest, worker, k8s watcher, correlator, read API and (with `API_READ_KEY` set) the web app |
+| `npm run dev` | Ingest, worker, k8s watcher, correlator, read API, web app and (after `k8s:responder-creds`) the responder |
 | `npm run web` | The web app alone, in development mode (http://127.0.0.1:3000) |
 | `npm run web:build`, `npm run web:start` | Production build of the web app, and serving it |
 | `npm run users:create`, `users:list`, `users:disable` | Manage dashboard users (see "Users and roles") |
@@ -536,6 +680,9 @@ tables; it cannot read events, detections or incidents (the web app reads those 
 | `npm run correlate:rebuild` | Compare stored incidents with a fresh computation (`-- --apply` to replace them) |
 | `npm run fixtures:gen` | Regenerates the scenario fixtures in `packages/correlation/fixtures` (a test fails if they are stale) |
 | `npm run k8s:up`, `k8s:down`, `k8s:watcher-kubeconfig` | The local cluster (above) |
+| `npm run k8s:responder-creds`, `k8s:check-netpol` | The responder's identity and token; the NetworkPolicy traffic check |
+| `npm run test:cluster` | Tests against the kind cluster (RBAC, dry run, isolate and undo with traffic) |
+| `npm run e2e:phase5` | Everything, with a real responder: Phases 1 to 4 again, browser tests, traffic proof, 16 drills (about 25 minutes) |
 | `npm run test:unit` | Fast tests, no Docker needed |
 | `npm test` | All tests; needs `docker compose up -d`. Uses a separate `kubeshield_test` database |
 | `npm run e2e` | The Phase 1 pipeline end to end, against its own database, port and stream prefix |
@@ -594,6 +741,27 @@ Phase 4 (all run by `npm run e2e:phase4` against a production build, in a real C
 | The hostile-command-line incident (markup, ESC[2J, U+202E, U+200B) | Shown as literal text on the list, story, graph and text tree; no script ran and no CSP violation was reported |
 | Production client bundle searched for the API key and the API's address | Not found |
 
+Phase 5 (all run by `npm run e2e:phase5` against a real responder on the kind cluster):
+
+| # | Drill | Result |
+| --- | --- | --- |
+| 1 | An analyst approves someone else's request | 404, status unchanged |
+| 2 | An admin approves their own request (page, API, raw SQL as `ks_web`) | No button; 403; the database refuses |
+| 3 | A viewer opens an incident and posts a request anyway | No Respond button; 404 |
+| 4 | A request with an added `pod` or `namespace` key | 400, nothing inserted |
+| 5 | The pod changes between approval and execution | Recreated under the same name: failed `pod_replaced`. A Deployment's replacement has a new name: failed `pod_not_found`. No policy, no label |
+| 6 | An approved isolation with execution off | Simulated; no new NetworkPolicy, labels unchanged |
+| 7 | The responder started with an admin kubeconfig; a pod delete with its own | Exits 1 printing the table; Forbidden |
+| 8 | Another policy allows traffic to the pod | Invalid `partial_isolation`, naming the policy |
+| 9 | Isolation asked for a `kube-system` pod | Invalid `namespace_not_allowed`, no cluster call |
+| 10 | The responder killed right after creating the policy, then restarted | Done; exactly one policy; label added once |
+| 11 | Probe, isolate, probe, undo, probe | Reaches; times out; reaches; cluster identical to before |
+| 12 | UPDATE and DELETE on the audit as both app roles | Permission denied every time |
+| 13 | 21 failed sign-ins from one address; a second address; a forged `X-Forwarded-For` | 21st refused; second address works; forged header ignored; global warning logged |
+| 14 | Approving a request past its time limit | Expired; 409 |
+| 15 | Two admins approving at the same moment | One 200, one 409, one approval in the trail |
+| 16 | A request sent while the responder is stopped | Waits in planning with the offline banner; continues after restart |
+
 ## Repository layout
 
 ```
@@ -605,6 +773,8 @@ services/worker/      consumer loop, reclaim, enrichment, detection, rule hot re
 services/k8s-watcher/ informers, owner resolution, workload store, configuration checks, emitter
 services/correlator/  queue, advisory lock, per-pod transactions, scoring hot reload
 services/api/         the read API (GET only)
+services/responder/   carries out approved responses: self-check, poll loop, plan, isolate, undo (the only
+                      writer to the cluster); cluster-tests/ need kind
 apps/web/             the dashboard (Next.js): app/ pages and route handlers, components/, lib/ (API client, auth,
                       layout and scoring helpers), styles/tokens.css, proxy.ts, server.ts, tests/unit and tests/e2e
 tools/simulator/      the scenarios (Phase 3: kill-chain, benign-noise, two-pods, pid-reuse, late-bridge) and the CLI
@@ -612,15 +782,15 @@ tools/inspect/        events, detections, workloads, explain, replay, incidents,
 tools/correlate-rebuild/ recompute every incident from detections (dry run by default)
 tools/users/          users:create, users:list, users:disable
 tools/migrate/        the tiny SQL migration runner and db:count
-db/migrations/        numbered .sql files (001 events ... 005 emitted_violations; 006 incidents, 007 outcomes, 008 roles, 009 tree detections; 010 web auth)
+db/migrations/        numbered .sql files (001 events ... 005 emitted_violations; 006 incidents, 007 outcomes, 008 roles, 009 tree detections; 010 web auth; 011 responses, 012 late calls)
 rules/                detections.yaml, suppressions.yaml and scoring.yaml
-k8s/                  kind cluster, namespaces, demo workloads, the watcher's RBAC
+k8s/                  kind cluster, namespaces, demo workloads, the watcher's RBAC, responder/ (its identity)
 scripts/              dev.mjs, e2e.sh, e2e-phase2.sh, e2e-phase3.sh, e2e-phase4.sh, loadgen.ts, init-env.sh, k8s-up.sh, k8s-down.sh, watcher-kubeconfig.sh
 ```
 
 Services and tools import from the packages; the rebuild tool and tests also reuse the
-correlator's store. Only the k8s watcher imports the Kubernetes client: the correlator and the
-API hold no cluster credentials.
+correlator's store. Only the k8s watcher (read-only) and the responder import the Kubernetes
+client; a test checks that no other file does.
 
 ## Troubleshooting
 
@@ -646,12 +816,15 @@ API hold no cluster credentials.
 | Sign-in always says "Email or password is wrong" although they are right | Open the app at `http://127.0.0.1:3000` exactly (the cookie and the Origin check do not match `localhost`), and check the account with `npm run users:list` |
 | The dashboard says "Could not load this right now" | The read API is not running, or the web app has the wrong `API_READ_KEY` (its log then says CONFIGURATION ERROR) |
 | `web app: port 3000 is already in use` | Another process holds it; stop it, or set `WEB_PORT` and `WEB_ORIGIN` together |
+| Requests stay in *planning* | The responder is not running (the page says so) or its token expired: `npm run k8s:responder-creds` |
+| Responder exits printing a permission table | Its kubeconfig has the wrong rights. Run `npm run k8s:responder-creds`; never point it at your admin kubeconfig |
+| An approved isolation ends *simulated* | `RESPONSE_EXECUTE` is not `true` |
 | Everything is slow or failing | Run `docker compose ps` first. Half of all errors are "the database is not running" |
 
-## Not in Phase 4
+## Not in Phase 5
 
-Alerts and automated responses (Phase 5; the story page shows a disabled "Respond" button),
-real Falco and the platform running inside the cluster (Phase 6). The dashboard pages marked
-"soon" (detections, workloads, rules, audit) are not built. Incidents are per pod: an attack that moves
-between pods shows up as separate incidents, and the read API has no rate limit. Learning
-normal behaviour per workload is not implemented.
+Terminating pods, with evidence saved first (Phase 6, with real Falco). Isolation that lifts
+itself, notifications to Slack, email or webhooks, responses without a human, tamper-evident
+audit and running the platform inside the cluster. The dashboard pages marked "soon"
+(detections, workloads, rules) are not built. Incidents are per pod, and the read API has no
+rate limit.

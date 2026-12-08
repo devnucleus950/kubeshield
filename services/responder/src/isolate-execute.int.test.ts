@@ -246,6 +246,14 @@ describe('safe to repeat: resuming after a crash (rule 8, drill 10)', () => {
     expect(c.cluster.writes()).toEqual([]);
   });
 
+  it('the namespace was taken off the allowlist meanwhile: no call, no verdict', async () => {
+    const c = await crashAfterLabel();
+    c.cluster.log.length = 0;
+    await testResponder(f, { cluster: c.cluster, namespaces: ['batch'], limits: { staleSeconds: 0 } }).loop.tick();
+    expect((await row(c.id)).status).toBe('executing');
+    expect(c.cluster.log).toEqual([]);
+  });
+
   it('crash after the policy, then the pod was deleted: failed and the leftover policy removed', async () => {
     const c = await approved();
     await crashAfterPolicy(c);

@@ -208,6 +208,11 @@ export const isolate: Action = {
 
   async execute(ctx, request, run) {
     if (run.resumed) {
+      // The allowlist comes first, also when looking at an interrupted run. If the namespace
+      // was taken off the list meanwhile, the state is unknown to us: no calls, no verdict.
+      if (!ctx.namespaces.includes(request.target_namespace)) {
+        return { status: 'retry', why: 'the namespace is no longer in RESPONSE_NAMESPACES; check the pod by hand, or add the namespace back' };
+      }
       const settled = await settleResumed(ctx, request);
       if (settled) return settled;
     }

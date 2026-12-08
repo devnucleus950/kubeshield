@@ -196,6 +196,47 @@ test('the whole request can be made and cancelled by keyboard', async ({ browser
   await ana.done();
 });
 
+test('approving and rejecting by keyboard, and every control on the new pages is reachable', async ({ browser }) => {
+  const ana = await as(browser, ANALYST);
+  const url = await request(ana.page, 'Isolate pod', 'to be approved by keyboard, then rejected');
+  await waitStatus(ana.page, 'awaiting approval');
+  const ada = await as(browser, ADMIN);
+  await ada.page.goto(url);
+  await tabTo(ada.page, 'button', /^Approve$/);
+  await ada.page.keyboard.press('Enter');
+  await expect(ada.page.getByRole('textbox')).toBeFocused();
+  await ada.page.keyboard.type(POD);
+  await tabTo(ada.page, 'button', /^Confirm approval$/);
+  // Reachable and active; rejected instead, so the cluster is not touched here.
+  await ada.page.goto(url);
+  await tabTo(ada.page, 'button', /^Reject$/);
+  await ada.page.keyboard.press('Enter');
+  await ada.page.keyboard.type('rejected with the keyboard');
+  await tabTo(ada.page, 'button', /^Confirm rejection$/);
+  await ada.page.keyboard.press('Enter');
+  await waitStatus(ada.page, 'rejected');
+
+  for (const path of ['/app/responses', '/app/audit', new URL(url).pathname]) {
+    await ada.page.goto(path);
+    const wanted = await ada.page.locator('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), pre[tabindex]').count();
+    const reached = new Set<string>();
+    for (let i = 0; i < wanted + 5; i++) {
+      await ada.page.keyboard.press('Tab');
+      const mark = await ada.page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (!el || el === document.body) return null;
+        el.dataset.tabbed ||= String(document.querySelectorAll('[data-tabbed]').length + 1);
+        return getComputedStyle(el).outlineStyle === 'none' ? `NO RING ${el.outerHTML.slice(0, 80)}` : el.dataset.tabbed;
+      });
+      if (mark) reached.add(mark);
+    }
+    expect([...reached].filter((m) => m.startsWith('NO RING')), path).toEqual([]);
+    expect(reached.size, path).toBeGreaterThanOrEqual(wanted);
+  }
+  await ana.done();
+  await ada.done();
+});
+
 test('with the responder stopped a request waits and says so; it continues on restart (drill 16)', async ({ browser }) => {
   execSync(env('E2E_RESPONDER_STOP'), { shell: '/bin/bash' });
   const ana = await as(browser, ANALYST);

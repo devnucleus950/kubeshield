@@ -313,7 +313,7 @@ describe('grants (rule 10)', () => {
     ).rejects.toMatchObject(denied);
   });
 
-  it('ks_responder may insert only k8s_call rows, and only while planning or executing (a database trigger)', async () => {
+  it('ks_responder may insert only k8s_call rows, and only for work in hand (a database trigger)', async () => {
     const insert = (id: string, actorKind: string, event: string) =>
       asActor(f.responder, 'responder', (c) => c.query(`INSERT INTO response_audit (request_id, actor_kind, event, detail) VALUES ($1, $2, $3, '{}')`, [id, actorKind, event]));
     const planning = await inStatus('planning');
@@ -323,9 +323,23 @@ describe('grants (rule 10)', () => {
       await expect(insert(planning, 'responder', event), event).rejects.toMatchObject({ code: 'KS002' });
     }
     await expect(insert(planning, 'user', 'k8s_call')).rejects.toMatchObject({ code: expect.stringMatching(/^(KS002|23514)$/) });
-    for (const status of ['awaiting_approval', 'approved', 'done', 'cancelled']) {
+    // Never claimed by a responder: no call can belong to it.
+    for (const status of ['awaiting_approval', 'approved', 'cancelled', 'rejected']) {
       await expect(insert(await inStatus(status), 'responder', 'k8s_call'), status).rejects.toMatchObject({ code: 'KS003' });
     }
+    // Claimed and just finished: a call still in flight is recorded. Later it is refused.
+    const finished = await inStatus('done');
+    await insert(finished, 'responder', 'k8s_call');
+    const c = await f.admin.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SET LOCAL session_replication_role = replica');
+      await c.query(`UPDATE response_requests SET updated_at = now() - interval '3 minutes' WHERE id = $1`, [finished]);
+      await c.query('COMMIT');
+    } finally {
+      c.release();
+    }
+    await expect(insert(finished, 'responder', 'k8s_call')).rejects.toMatchObject({ code: 'KS003' });
     // It cannot even name a user or a status move.
     await expect(f.responder.query(`INSERT INTO response_audit (request_id, actor_kind, event, actor_id) VALUES ($1, 'responder', 'k8s_call', $2)`, [planning, ids.otherAdmin])).rejects.toMatchObject(denied);
     await expect(f.responder.query(`INSERT INTO response_audit (request_id, actor_kind, event, to_status) VALUES ($1, 'responder', 'k8s_call', 'approved')`, [planning])).rejects.toMatchObject(denied);

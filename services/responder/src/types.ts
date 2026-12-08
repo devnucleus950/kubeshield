@@ -20,6 +20,14 @@ export interface ResponseRow {
   claim: string;
 }
 
+/** The row moved on (cancelled, expired) or another responder took it over. */
+export class LostClaim extends Error {
+  constructor() {
+    super('lost the claim on this request');
+    this.name = 'LostClaim';
+  }
+}
+
 export interface Refusal {
   code: string;
   message: string;

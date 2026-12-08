@@ -8,7 +8,7 @@ import { ClusterError, type Cluster } from './cluster.js';
 import type { ResponderDb } from './db.js';
 import type { ClusterGate } from './self-check.js';
 import { clean } from './text.js';
-import type { Action, ActionContext, CallRecord, ResponseRow } from './types.js';
+import { LostClaim, type Action, type ActionContext, type CallRecord, type ResponseRow } from './types.js';
 
 export interface LoopDeps {
   db: ResponderDb;
@@ -58,6 +58,10 @@ export class ResponderLoop {
       try {
         await work(row);
       } catch (err) {
+        if (err instanceof LostClaim) {
+          this.d.logger.info({ request_id: row.id }, 'the request moved on while it was being processed');
+          continue;
+        }
         // The row keeps its lease and is picked up again once it goes stale.
         this.d.logger.error({ request_id: row.id, error: (err as Error).name, code: (err as { code?: unknown }).code }, 'request could not be processed; it will be retried');
         if (err instanceof ClusterError) this.d.gate.report(err);
@@ -89,7 +93,7 @@ export class ResponderLoop {
       call: async (meta, fn) => {
         const base = { verb: meta.verb, resource: meta.resource, namespace: row.target_namespace, name: meta.name, dry_run: meta.dryRun === true };
         for (let attempt = 1; ; attempt++) {
-          if (!(await db.renew(row))) throw new Error('lost the claim on this request');
+          if (!(await db.renew(row))) throw new LostClaim();
           try {
             const out = await fn();
             const missing = out === null;

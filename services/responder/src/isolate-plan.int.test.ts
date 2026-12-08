@@ -1,7 +1,7 @@
 // Planning an isolation through the real loop and database, with a fake cluster: the plan
 // and dry run are stored, every call is in the audit, nothing is ever written.
 import { REFUSALS } from '@kubeshield/shared';
-import { responseFixture, type ResponseFixture } from '@kubeshield/migrate/responses-testdb';
+import { asActor, responseFixture, type ResponseFixture } from '@kubeshield/migrate/responses-testdb';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { QUARANTINE_LABEL } from './plan.js';
@@ -99,6 +99,25 @@ describe('when the cluster cannot be asked', () => {
     const r = await plan((c) => c.failures.push({ method: 'listPolicies', status: 503, times: 1 }));
     expect(r.row.status).toBe('awaiting_approval');
     expect(r.trail.filter((a) => a.event === 'k8s_call' && a.detail.verb === 'list').map((a) => a.detail.status)).toEqual([503, 200]);
+  });
+
+  it('cancelled while being planned: stops calling, and it is not an error', async () => {
+    const cluster = new FakeCluster();
+    const pod = `pod-${randomUUID().slice(0, 8)}`;
+    const id = await f.insert({ by: analyst, pod, uid: cluster.addPod('payments', pod).uid });
+    const realGet = cluster.getPod.bind(cluster);
+    cluster.getPod = async (ns, name) => {
+      await asActor(f.web, analyst, (c) => c.query(`UPDATE response_requests SET status = 'cancelled' WHERE id = $1`, [id]));
+      return realGet(ns, name);
+    };
+    const r = testResponder(f, { cluster });
+    await r.loop.tick();
+    expect((await f.row(id)).status).toBe('cancelled');
+    expect(cluster.log.filter((l) => l.startsWith('createPolicy'))).toEqual([]);
+    // The call that was in flight when it was cancelled is still on record.
+    expect((await f.trail(id)).map((a) => a.event)).toEqual(['requested', 'cancelled', 'k8s_call']);
+    expect(r.lines.join('')).toContain('moved on while it was being processed');
+    expect(r.lines.map((l) => JSON.parse(l).level).filter((n) => n >= 50)).toEqual([]);
   });
 
   it('without a verified identity isolations wait; nothing is called', async () => {
