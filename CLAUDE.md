@@ -622,6 +622,11 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
   asked, a planning row stays in planning.
 - (s6) Tests live in services/responder/src (Phase 3 convention), cluster tests in cluster-tests/.
   The fake cluster for tests is src/testing.ts.
+- (s9) "Another policy selects the pod" is judged on the labels the pod will have once isolated
+  (its own plus the quarantine label): that is what decides whether traffic stays open. An unknown
+  matchExpressions operator counts as matching (refuse). Verified against the API server.
+- (s9) A definite 4xx on any planning call is `dry_run_refused`; no answer, 5xx, 429 or 401 leaves
+  the request in planning.
 
 ## Phase 5 pitfalls
 - Never log a client-node error: `ApiException.message` includes response headers and bodies. k8s.ts
@@ -640,7 +645,7 @@ the conditions in the brief's kickoff (section 15). Commits carry no attribution
 - `npm run test:cluster`: tests against kind (services/*/cluster-tests), kept out of `npm test`.
 
 ## Progress
-Phase 5: steps 1-4 done.
+Phase 5: steps 1-5 done.
 (Update this line after each step.) Phase 1 COMPLETE (tag phase-1-complete). Phase 2 COMPLETE (tag phase-2-complete). Phase 3 COMPLETE (tag phase-3-complete): steps 1-10 done, drills and performance recorded above.
 Phase 4 COMPLETE (tag phase-4-complete): steps 1-10 done. e2e:phase4 green (21 Playwright tests incl. drills 1-7 and 9, drill 8 wrong key, drill 10 bundle scan); Phase 1-3 e2e still green.
 Phase 4 wrapped up 2026-12-08 (report: docs/phase4-report.md, local only; all four e2e scripts and 748 tests green).
